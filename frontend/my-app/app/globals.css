@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --green: #01411c;
+  --white: #ffffff;
+  --mint: #e8f3ec;
+  --green-70: rgba(1, 65, 28, 0.7);
+  --green-15: rgba(1, 65, 28, 0.15);
+}
+
+@theme {
+  --color-green: #01411c;
+  --color-white: #ffffff;
+  --color-mint: #e8f3ec;
+  --color-green-70: rgba(1, 65, 28, 0.7);
+  --color-green-15: rgba(1, 65, 28, 0.15);
+  --font-sans: var(--font-public-sans);
+  --font-heading: var(--font-source-serif);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--green-15);
+  }
+
+  html {
+    background: var(--white);
+  }
+
+  body {
+    background: var(--white);
+    color: var(--green);
+    font-family: var(--font-public-sans), sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-source-serif), serif;
+  }
+
+  ::selection {
+    background: var(--mint);
+    color: var(--green);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+  }
+
+  section[id],
+  div[id] {
+    scroll-margin-top: 6rem;
+  }
+}
