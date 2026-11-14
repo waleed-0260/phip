@@ -1,0 +1,171 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import ButtonLink from "@/components/ButtonLink";
+import Card from "@/components/dashboard/Card";
+import DemoButton from "@/components/dashboard/DemoButton";
+import DetailList from "@/components/dashboard/DetailList";
+import PageHeader from "@/components/dashboard/PageHeader";
+import {
+  formatDateTime,
+  getDemoPrescription,
+  getDemoRecord,
+} from "@/lib/demo-data";
+
+export const metadata: Metadata = {
+  title: "Prescription details",
+};
+
+export default async function PrescriptionPage({
+  params,
+}: {
+  params: Promise<{ prescriptionId: string }>;
+}) {
+  const { prescriptionId } = await params;
+  const prescription = getDemoPrescription(Number(prescriptionId));
+
+  if (!prescription) {
+    notFound();
+  }
+
+  const linkedRecord =
+    prescription.recordId === null ? null : getDemoRecord(prescription.recordId);
+
+  return (
+    <div>
+      <PageHeader
+        title="Prescription"
+        description={`${prescription.patientName} · ${prescription.phipId}`}
+        actions={
+          <>
+            <ButtonLink
+              href={`/dashboard/patients/${prescription.patientId}`}
+              variant="outline"
+            >
+              View patient
+            </ButtonLink>
+            <ButtonLink
+              href={`/dashboard/patients/${prescription.patientId}/prescriptions/new`}
+            >
+              New prescription
+            </ButtonLink>
+          </>
+        }
+      />
+
+      <div className="mt-4">
+        <Link
+          href="/dashboard/prescriptions"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-green underline underline-offset-4"
+        >
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          Back to prescriptions
+        </Link>
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <Card title="Prescription details">
+            <DetailList
+              items={[
+                {
+                  label: "Patient",
+                  value: (
+                    <Link
+                      href={`/dashboard/patients/${prescription.patientId}`}
+                      className="underline underline-offset-4"
+                    >
+                      {prescription.patientName}
+                    </Link>
+                  ),
+                },
+                { label: "PHIP ID", value: prescription.phipId },
+                { label: "Doctor", value: prescription.doctorName },
+                { label: "Diagnosis", value: prescription.diagnosis },
+                { label: "Prescribed", value: formatDateTime(prescription.prescribedAt) },
+                {
+                  label: "Linked record",
+                  value: linkedRecord ? (
+                    <Link
+                      href={`/dashboard/records/${linkedRecord.id}`}
+                      className="capitalize underline underline-offset-4"
+                    >
+                      {linkedRecord.recordType.replace(/_/g, " ")}
+                    </Link>
+                  ) : (
+                    "Not linked"
+                  ),
+                },
+              ]}
+            />
+            {prescription.notes ? (
+              <p className="mt-5 border-t border-green-15 pt-4 text-sm leading-6 text-green">
+                {prescription.notes}
+              </p>
+            ) : null}
+          </Card>
+
+          <Card
+            title="Medicines"
+            description={`${prescription.items.length} item${prescription.items.length === 1 ? "" : "s"} on this prescription.`}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-green-15 text-xs font-semibold uppercase tracking-wide text-green-70">
+                    <th scope="col" className="pb-3 pr-4">
+                      Medicine
+                    </th>
+                    <th scope="col" className="px-4 pb-3">
+                      Dosage
+                    </th>
+                    <th scope="col" className="px-4 pb-3">
+                      Frequency
+                    </th>
+                    <th scope="col" className="px-4 pb-3">
+                      Duration
+                    </th>
+                    <th scope="col" className="pb-3 pl-4">
+                      Instructions
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-green-15">
+                  {prescription.items.map((item) => (
+                    <tr key={item.id}>
+                      <td className="py-4 pr-4 font-semibold text-green">
+                        {item.medicineName}
+                      </td>
+                      <td className="px-4 py-4 text-sm text-green-70">{item.dosage}</td>
+                      <td className="px-4 py-4 text-sm text-green-70">
+                        {item.frequency}
+                      </td>
+                      <td className="px-4 py-4 text-sm text-green-70">
+                        {item.durationDays ? `${item.durationDays} days` : "—"}
+                      </td>
+                      <td className="py-4 pl-4 text-sm text-green-70">
+                        {item.instructions}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+
+        <Card
+          title="Prescription actions"
+          description="Prescriptions are soft-deleted so the audit history remains intact."
+        >
+          <DemoButton
+            label="Delete prescription"
+            variant="outline"
+            message="Preview only — no prescription was deleted."
+          />
+        </Card>
+      </div>
+    </div>
+  );
+}

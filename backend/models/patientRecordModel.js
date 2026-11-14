@@ -1,0 +1,104 @@
+const pool = require('../config/db');
+
+const RECORD_COLUMNS = `
+  id, hospital_id, patient_id, patient_name, patient_identifier, record_type,
+  description, status, details, created_at, updated_at, deleted_at
+`;
+
+function buildFilters(hospitalId, patientId, { recordType, status } = {}) {
+  const conditions = ['hospital_id = $1', 'patient_id = $2', 'deleted_at IS NULL'];
+  const values = [hospitalId, patientId];
+
+  if (recordType) {
+    values.push(recordType);
+    conditions.push(`record_type = $${values.length}`);
+  }
+
+  if (status) {
+    values.push(status);
+    conditions.push(`status = $${values.length}`);
+  }
+
+  return { conditions, values };
+}
+
+async function listByPatient(hospitalId, patientId, { recordType, status, limit, offset } = {}) {
+  const { conditions, values } = buildFilters(hospitalId, patientId, { recordType, status });
+
+  values.push(limit, offset);
+
+  const { rows } = await pool.query(
+    `SELECT ${RECORD_COLUMNS}
+     FROM hospital_records
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY created_at DESC, id DESC
+     LIMIT $${values.length - 1} OFFSET $${values.length}`,
+    values
+  );
+
+  return rows;
+}
+
+async function countByPatient(hospitalId, patientId, { recordType, status } = {}) {
+  const { conditions, values } = buildFilters(hospitalId, patientId, { recordType, status });
+
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM hospital_records
+     WHERE ${conditions.join(' AND ')}`,
+    values
+  );
+
+  return rows[0].total;
+}
+
+async function findByIdForPatient(hospitalId, patientId, recordId) {
+  const { rows } = await pool.query(
+    `SELECT ${RECORD_COLUMNS}
+     FROM hospital_records
+     WHERE id = $1 AND hospital_id = $2 AND patient_id = $3 AND deleted_at IS NULL`,
+    [recordId, hospitalId, patientId]
+  );
+
+  return rows[0] || null;
+}
+
+async function createRecord(data) {
+  const {
+    hospitalId,
+    patientId,
+    patientName,
+    patientIdentifier,
+    recordType,
+    description,
+    status,
+    details,
+  } = data;
+
+  const { rows } = await pool.query(
+    `INSERT INTO hospital_records
+       (hospital_id, patient_id, patient_name, patient_identifier, record_type,
+        description, status, details)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING ${RECORD_COLUMNS}`,
+    [
+      hospitalId,
+      patientId,
+      patientName,
+      patientIdentifier,
+      recordType,
+      description,
+      status,
+      JSON.stringify(details || {}),
+    ]
+  );
+
+  return rows[0];
+}
+
+module.exports = {
+  listByPatient,
+  countByPatient,
+  findByIdForPatient,
+  createRecord,
+};

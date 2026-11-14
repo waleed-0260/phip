@@ -5,6 +5,8 @@ const cors = require('cors');
 
 const authRoutes = require('./routes/authRoutes');
 const hospitalRoutes = require('./routes/hospitalRoutes');
+const patientRoutes = require('./routes/patientRoutes');
+const prescriptionRoutes = require('./routes/prescriptionRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -18,6 +20,8 @@ app.get('/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/hospitals/:hospitalId', hospitalRoutes);
+app.use('/api/hospitals/:hospitalId', patientRoutes);
+app.use('/api/hospitals/:hospitalId', prescriptionRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });

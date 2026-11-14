@@ -38,7 +38,7 @@ export default function RegisterForm() {
     try {
       const auth = await register(values);
       saveAuth(auth);
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch (error) {
       setFormError(

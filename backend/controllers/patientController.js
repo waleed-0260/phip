@@ -1,0 +1,437 @@
+const pool = require('../config/db');
+const patientModel = require('../models/patientModel');
+const patientRecordModel = require('../models/patientRecordModel');
+const auditModel = require('../models/auditModel');
+const { normalizeNationalId, hashNationalId } = require('../utils/nationalId');
+const { normalizeLimit, normalizeOffset } = require('../utils/pagination');
+const {
+  ValidationError,
+  LINK_STATUSES,
+  RECORD_STATUSES,
+  cleanString,
+  isUuid,
+  normalizeNationalIdType,
+  validateFullName,
+  validateDateOfBirth,
+  validateGender,
+  validateBloodGroup,
+  validatePhone,
+  validateOptionalText,
+  validateLocalMrn,
+  validateTimestamp,
+  validateDetails,
+  validateRecordStatus,
+} = require('../utils/validators');
+
+function publicPatient(patient, hospitalId) {
+  const base = {
+    id: patient.id,
+    phip_id: patient.phip_id,
+    full_name: patient.full_name,
+    date_of_birth: patient.date_of_birth,
+    gender: patient.gender,
+  };
+
+  if (patient.created_by_hospital_id !== hospitalId) {
+    return base;
+  }
+
+  return {
+    ...base,
+    national_id_type: patient.national_id_type,
+    father_or_guardian: patient.father_or_guardian,
+    blood_group: patient.blood_group,
+    phone: patient.phone,
+    city: patient.city,
+    created_at: patient.created_at,
+    updated_at: patient.updated_at,
+  };
+}
+
+async function recordAudit(data) {
+  try {
+    await auditModel.log(data);
+  } catch (err) {
+    console.error('Failed to write audit log:', err.message);
+  }
+}
+
+function handleKnownError(err, res, next, { uniqueMessage, fkMessage } = {}) {
+  if (err instanceof ValidationError) {
+    return res.status(400).json({ message: err.message });
+  }
+  if (err.code === '23505') {
+    return res.status(409).json({ message: uniqueMessage || 'Resource already exists' });
+  }
+  if (err.code === '23503') {
+    return res.status(400).json({ message: fkMessage || 'Invalid reference' });
+  }
+  return next(err);
+}
+
+function parsePatientId(req, res) {
+  if (!isUuid(req.params.patientId)) {
+    res.status(400).json({ message: 'Invalid patient id' });
+    return null;
+  }
+  return req.params.patientId;
+}
+
+async function createOrLinkPatient(req, res, next) {
+  try {
+    const hospitalId = req.hospital.id;
+    const nationalIdType = normalizeNationalIdType(req.body.national_id_type);
+    const normalizedId = normalizeNationalId(nationalIdType, req.body.national_id);
+    const nationalIdHash = hashNationalId(nationalIdType, normalizedId);
+
+    const fullName = validateFullName(req.body.full_name);
+    const dateOfBirth = validateDateOfBirth(req.body.date_of_birth);
+    const gender = validateGender(req.body.gender);
+    const fatherOrGuardian = validateOptionalText(req.body.father_or_guardian, {
+      field: 'father_or_guardian',
+      maxLength: 255,
+    });
+    const bloodGroup = validateBloodGroup(req.body.blood_group);
+    const phone = validatePhone(req.body.phone);
+    const city = validateOptionalText(req.body.city, { field: 'city', maxLength: 120 });
+    const localMrn = validateLocalMrn(req.body.local_mrn);
+
+    const client = await pool.connect();
+    let result;
+
+    try {
+      await client.query('BEGIN');
+      result = await patientModel.registerOrLink(client, {
+        hospitalId,
+        nationalIdType,
+        nationalIdHash,
+        fullName,
+        fatherOrGuardian,
+        dateOfBirth,
+        gender,
+        bloodGroup,
+        phone,
+        city,
+        localMrn,
+      });
+      await client.query('COMMIT');
+    } catch (err) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        console.error('Rollback failed:', rollbackErr.message);
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    await recordAudit({
+      hospitalId,
+      action: result.alreadyExisted ? 'patient.linked' : 'patient.registered',
+      entityType: 'patient',
+      entityId: null,
+      details: {
+        patientId: result.patient.id,
+        phipId: result.patient.phip_id,
+        patientName: result.patient.full_name,
+      },
+    });
+
+    return res.status(result.alreadyExisted ? 200 : 201).json({
+      message: result.alreadyExisted ? 'Patient linked' : 'Patient registered',
+      patient: publicPatient(result.patient, hospitalId),
+      link: result.link,
+      already_existed: result.alreadyExisted,
+    });
+  } catch (err) {
+    return handleKnownError(err, res, next, {
+      uniqueMessage: 'local_mrn is already in use for this hospital',
+    });
+  }
+}
+
+async function listPatients(req, res, next) {
+  try {
+    const hospitalId = req.hospital.id;
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+
+    if (status && !LINK_STATUSES.includes(status)) {
+      return res.status(400).json({
+        message: `status must be one of: ${LINK_STATUSES.join(', ')}`,
+      });
+    }
+
+    const limit = normalizeLimit(req.query.limit);
+    const offset = normalizeOffset(req.query.offset);
+
+    const [patients, total] = await Promise.all([
+      patientModel.listLinkedPatients(hospitalId, { search, status: status || undefined, limit, offset }),
+      patientModel.countLinkedPatients(hospitalId, { search, status: status || undefined }),
+    ]);
+
+    return res.status(200).json({
+      patients,
+      total,
+      pagination: { total, limit, offset },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getPatient(req, res, next) {
+  try {
+    const patientId = parsePatientId(req, res);
+    if (!patientId) {
+      return undefined;
+    }
+
+    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    if (!linked) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const counts = await patientModel.getPatientCounts(req.hospital.id, patientId);
+
+    return res.status(200).json({
+      patient: publicPatient(linked.patient, req.hospital.id),
+      link: linked.link,
+      counts,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function updatePatient(req, res, next) {
+  try {
+    const patientId = parsePatientId(req, res);
+    if (!patientId) {
+      return undefined;
+    }
+
+    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    if (!linked) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    if (linked.patient.created_by_hospital_id !== req.hospital.id) {
+      return res.status(403).json({ message: 'Only the hospital that created this patient can edit it' });
+    }
+
+    const updates = {};
+
+    if (req.body.full_name !== undefined) {
+      updates.full_name = validateFullName(req.body.full_name);
+    }
+    if (req.body.father_or_guardian !== undefined) {
+      updates.father_or_guardian = validateOptionalText(req.body.father_or_guardian, {
+        field: 'father_or_guardian',
+        maxLength: 255,
+      });
+    }
+    if (req.body.date_of_birth !== undefined) {
+      updates.date_of_birth = validateDateOfBirth(req.body.date_of_birth);
+    }
+    if (req.body.gender !== undefined) {
+      updates.gender = validateGender(req.body.gender);
+    }
+    if (req.body.blood_group !== undefined) {
+      updates.blood_group = validateBloodGroup(req.body.blood_group);
+    }
+    if (req.body.phone !== undefined) {
+      updates.phone = validatePhone(req.body.phone);
+    }
+    if (req.body.city !== undefined) {
+      updates.city = validateOptionalText(req.body.city, { field: 'city', maxLength: 120 });
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'No valid fields provided to update' });
+    }
+
+    const patient = await patientModel.updatePatient(patientId, updates);
+    if (!patient) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    await recordAudit({
+      hospitalId: req.hospital.id,
+      action: 'patient.updated',
+      entityType: 'patient',
+      entityId: null,
+      details: { patientId, fields: Object.keys(updates) },
+    });
+
+    return res.status(200).json({
+      message: 'Patient updated',
+      patient: publicPatient(patient, req.hospital.id),
+    });
+  } catch (err) {
+    return handleKnownError(err, res, next);
+  }
+}
+
+async function updatePatientLink(req, res, next) {
+  try {
+    const patientId = parsePatientId(req, res);
+    if (!patientId) {
+      return undefined;
+    }
+
+    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    if (!linked) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const updates = {};
+
+    if (req.body.local_mrn !== undefined) {
+      updates.local_mrn = validateLocalMrn(req.body.local_mrn);
+    }
+
+    if (req.body.status !== undefined) {
+      const status = cleanString(req.body.status);
+      if (!['active', 'discharged'].includes(status)) {
+        return res.status(400).json({ message: 'status must be one of: active, discharged' });
+      }
+      updates.status = status;
+    }
+
+    if (req.body.last_visit_at !== undefined) {
+      updates.last_visit_at = validateTimestamp(req.body.last_visit_at, 'last_visit_at');
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ message: 'No valid fields provided to update' });
+    }
+
+    const link = await patientModel.updateLink(req.hospital.id, patientId, updates);
+    if (!link) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    await recordAudit({
+      hospitalId: req.hospital.id,
+      action: 'patient.link_updated',
+      entityType: 'patient',
+      entityId: null,
+      details: { patientId, fields: Object.keys(updates) },
+    });
+
+    return res.status(200).json({ message: 'Patient link updated', link });
+  } catch (err) {
+    return handleKnownError(err, res, next, {
+      uniqueMessage: 'local_mrn is already in use for this hospital',
+    });
+  }
+}
+
+async function listPatientRecords(req, res, next) {
+  try {
+    const patientId = parsePatientId(req, res);
+    if (!patientId) {
+      return undefined;
+    }
+
+    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    if (!linked) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const recordType =
+      typeof req.query.record_type === 'string' ? req.query.record_type.trim() : '';
+    const status = typeof req.query.status === 'string' ? req.query.status.trim() : '';
+
+    if (status && !RECORD_STATUSES.includes(status)) {
+      return res.status(400).json({
+        message: `status must be one of: ${RECORD_STATUSES.join(', ')}`,
+      });
+    }
+
+    const limit = normalizeLimit(req.query.limit);
+    const offset = normalizeOffset(req.query.offset);
+
+    const [records, total] = await Promise.all([
+      patientRecordModel.listByPatient(req.hospital.id, patientId, {
+        recordType: recordType || undefined,
+        status: status || undefined,
+        limit,
+        offset,
+      }),
+      patientRecordModel.countByPatient(req.hospital.id, patientId, {
+        recordType: recordType || undefined,
+        status: status || undefined,
+      }),
+    ]);
+
+    return res.status(200).json({
+      records,
+      total,
+      pagination: { total, limit, offset },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function createPatientRecord(req, res, next) {
+  try {
+    const patientId = parsePatientId(req, res);
+    if (!patientId) {
+      return undefined;
+    }
+
+    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    if (!linked) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const recordType = cleanString(req.body.record_type);
+    if (!recordType) {
+      return res.status(400).json({ message: 'record_type is required' });
+    }
+
+    const description = validateOptionalText(req.body.description, {
+      field: 'description',
+      maxLength: 10000,
+    });
+    const status = validateRecordStatus(req.body.status);
+    const details = validateDetails(req.body.details);
+
+    const record = await patientRecordModel.createRecord({
+      hospitalId: req.hospital.id,
+      patientId,
+      patientName: linked.patient.full_name,
+      patientIdentifier: linked.patient.phip_id,
+      recordType,
+      description,
+      status,
+      details,
+    });
+
+    await recordAudit({
+      hospitalId: req.hospital.id,
+      action: 'record.created',
+      entityType: 'record',
+      entityId: record.id,
+      details: { patientId, recordType },
+    });
+
+    return res.status(201).json({ record });
+  } catch (err) {
+    return handleKnownError(err, res, next);
+  }
+}
+
+module.exports = {
+  createOrLinkPatient,
+  listPatients,
+  getPatient,
+  updatePatient,
+  updatePatientLink,
+  listPatientRecords,
+  createPatientRecord,
+};

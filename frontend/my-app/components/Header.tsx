@@ -66,9 +66,12 @@ export default function Header() {
         <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:gap-3">
           {auth ? (
             <>
-              <span className="max-w-32 truncate text-xs font-semibold text-green sm:max-w-40 sm:text-sm">
+              <Link
+                href="/dashboard"
+                className="max-w-32 truncate text-xs font-semibold text-green underline-offset-4 hover:underline sm:max-w-40 sm:text-sm"
+              >
                 {auth.hospital.name}
-              </span>
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}

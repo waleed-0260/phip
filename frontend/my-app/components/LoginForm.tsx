@@ -33,7 +33,7 @@ export default function LoginForm() {
     try {
       const auth = await login(values);
       saveAuth(auth);
-      router.push("/");
+      router.push("/dashboard");
       router.refresh();
     } catch (error) {
       setFormError(

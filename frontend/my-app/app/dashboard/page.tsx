@@ -1,0 +1,175 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import ButtonLink from "@/components/ButtonLink";
+import Card from "@/components/dashboard/Card";
+import DetailList from "@/components/dashboard/DetailList";
+import PageHeader from "@/components/dashboard/PageHeader";
+import StatCard from "@/components/dashboard/StatCard";
+import StatusBadge from "@/components/dashboard/StatusBadge";
+import {
+  demoHospital,
+  demoStats,
+  formatDate,
+  formatDateTime,
+  getRecentAuditLogs,
+  getRecentRecords,
+} from "@/lib/demo-data";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+};
+
+export default function DashboardPage() {
+  const recentRecords = getRecentRecords(5);
+  const recentActivity = getRecentAuditLogs(5);
+
+  return (
+    <div>
+      <PageHeader
+        title="Hospital dashboard"
+        description="A preview of the records, patients, and activity managed by this hospital workspace."
+        actions={
+          <>
+            <ButtonLink href="/dashboard/patients/new">Register patient</ButtonLink>
+            <ButtonLink href="/dashboard/records/new" variant="outline">
+              New record
+            </ButtonLink>
+          </>
+        }
+      />
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Linked patients"
+          value={demoStats.totalPatients}
+          hint="Patients shared with this hospital"
+        />
+        <StatCard
+          label="Medical records"
+          value={demoStats.totalRecords}
+          hint={`${demoStats.activeRecords} active · ${demoStats.archivedRecords} archived`}
+        />
+        <StatCard
+          label="Prescriptions"
+          value={demoStats.totalPrescriptions}
+          hint="Active prescriptions in this workspace"
+        />
+        <StatCard
+          label="Recent activity"
+          value={recentActivity.length}
+          hint="Latest audit events"
+        />
+      </div>
+
+      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Card
+          title="Recent records"
+          description="Most recently created patient records."
+          actions={
+            <Link
+              href="/dashboard/records"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-green underline underline-offset-4"
+            >
+              View all
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            </Link>
+          }
+        >
+          <ul className="divide-y divide-green-15">
+            {recentRecords.map((record) => (
+              <li key={record.id} className="py-3 first:pt-0 last:pb-0">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/dashboard/records/${record.id}`}
+                        className="font-semibold capitalize text-green underline-offset-4 hover:underline"
+                      >
+                        {record.recordType.replace(/_/g, " ")}
+                      </Link>
+                      <StatusBadge value={record.status} />
+                    </div>
+                    <p className="mt-1 text-sm text-green-70">{record.patientName}</p>
+                    <p className="mt-1 line-clamp-2 text-sm leading-6 text-green-70">
+                      {record.description}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-xs font-medium text-green-70">
+                    {formatDate(record.createdAt)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <div className="space-y-6">
+          <Card
+            title="Hospital profile"
+            actions={
+              <Link
+                href="/dashboard/profile"
+                className="text-sm font-semibold text-green underline underline-offset-4"
+              >
+                Edit
+              </Link>
+            }
+          >
+            <DetailList
+              items={[
+                { label: "Hospital", value: demoHospital.name },
+                {
+                  label: "License",
+                  value: (
+                    <span className="font-mono text-xs">{demoHospital.license_number}</span>
+                  ),
+                },
+                { label: "Owner", value: demoHospital.owner_name },
+                {
+                  label: "Location",
+                  value: `${demoHospital.city}, ${demoHospital.province}`,
+                },
+              ]}
+            />
+          </Card>
+
+          <Card
+            title="Recent activity"
+            actions={
+              <Link
+                href="/dashboard/audit"
+                className="text-sm font-semibold text-green underline underline-offset-4"
+              >
+                Audit log
+              </Link>
+            }
+          >
+            <ul className="space-y-3">
+              {recentActivity.map((entry) => (
+                <li key={entry.id} className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs font-semibold text-green">
+                      {entry.action}
+                    </p>
+                    <p className="mt-1 truncate text-xs text-green-70">
+                      {typeof entry.details.patientName === "string"
+                        ? entry.details.patientName
+                        : entry.entityType}
+                    </p>
+                  </div>
+                  <time
+                    dateTime={entry.createdAt}
+                    className="shrink-0 text-right text-[11px] text-green-70"
+                  >
+                    {formatDateTime(entry.createdAt)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
