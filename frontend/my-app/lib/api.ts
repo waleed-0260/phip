@@ -1,5 +1,3 @@
-import { config } from "./config";
-
 export type Hospital = {
   id: number;
   name: string;
@@ -13,7 +11,6 @@ export type Hospital = {
 };
 
 export type AuthResponse = {
-  token: string;
   hospital: Hospital;
 };
 
@@ -43,10 +40,11 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${config.apiUrl}${path}`, {
+  const response = await fetch(path, {
     ...init,
+    credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
     },
   });
@@ -88,10 +86,12 @@ export function login(input: LoginInput): Promise<AuthResponse> {
   });
 }
 
-export function getMe(token: string): Promise<{ hospital: Hospital }> {
-  return request<{ hospital: Hospital }>("/api/auth/me", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+export function logout(): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>("/api/auth/logout", {
+    method: "POST",
   });
+}
+
+export function getMe(): Promise<{ hospital: Hospital }> {
+  return request<{ hospital: Hospital }>("/api/auth/me");
 }

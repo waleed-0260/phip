@@ -1,6 +1,5 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,8 +12,8 @@ import {
   Users,
 } from "lucide-react";
 import Logo from "@/components/Logo";
-import { AUTH_EVENT, clearAuth, getAuth } from "@/lib/auth";
-import { demoHospital } from "@/lib/demo-data";
+import { logout } from "@/lib/api";
+import { clearAuth } from "@/lib/auth";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -25,35 +24,22 @@ const NAV = [
   { href: "/dashboard/profile", label: "Hospital profile", icon: Building2 },
 ] as const;
 
-function subscribeToAuth(onStoreChange: () => void) {
-  window.addEventListener(AUTH_EVENT, onStoreChange);
-  window.addEventListener("storage", onStoreChange);
-  return () => {
-    window.removeEventListener(AUTH_EVENT, onStoreChange);
-    window.removeEventListener("storage", onStoreChange);
-  };
-}
-
-function getHospitalNameSnapshot() {
-  return getAuth()?.hospital.name ?? demoHospital.name;
-}
-
-function getHospitalNameServerSnapshot() {
-  return demoHospital.name;
-}
-
-export default function Sidebar() {
+export default function Sidebar({
+  hospitalName,
+}: {
+  hospitalName: string;
+}) {
   const pathname = usePathname();
   const router = useRouter();
-  const hospitalName = useSyncExternalStore(
-    subscribeToAuth,
-    getHospitalNameSnapshot,
-    getHospitalNameServerSnapshot,
-  );
 
-  const handleLogout = () => {
-    clearAuth();
-    router.push("/login");
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      clearAuth();
+      router.replace("/login");
+      router.refresh();
+    }
   };
 
   return (
@@ -64,7 +50,7 @@ export default function Sidebar() {
           <p className="text-[11px] font-semibold uppercase tracking-wide text-mint">Workspace</p>
           <p className="mt-1 truncate text-sm font-semibold">{hospitalName}</p>
           <p className="mt-1 text-xs leading-5 text-mint">
-            Demo data — not connected to the API
+            Demo data - sample patient records
           </p>
         </div>
       </div>

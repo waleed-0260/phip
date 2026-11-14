@@ -6,7 +6,14 @@ import { Menu, X } from "lucide-react";
 import Logo from "./Logo";
 import ButtonLink, { buttonStyles } from "./ButtonLink";
 import { navLinks } from "@/lib/config";
-import { AUTH_EVENT, clearAuth, getAuth, type StoredAuth } from "@/lib/auth";
+import { getMe, logout } from "@/lib/api";
+import {
+  AUTH_EVENT,
+  clearAuth,
+  getAuth,
+  saveAuth,
+  type StoredAuth,
+} from "@/lib/auth";
 
 export default function Header() {
   const [auth, setAuth] = useState<StoredAuth | null>(null);
@@ -16,6 +23,19 @@ export default function Header() {
     const syncAuth = () => setAuth(getAuth());
 
     syncAuth();
+
+    if (getAuth()) {
+      getMe()
+        .then(({ hospital }) => {
+          saveAuth({ hospital });
+          setAuth({ hospital });
+        })
+        .catch(() => {
+          clearAuth();
+          setAuth(null);
+        });
+    }
+
     window.addEventListener(AUTH_EVENT, syncAuth);
     window.addEventListener("storage", syncAuth);
 
@@ -40,10 +60,14 @@ export default function Header() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen]);
 
-  const handleLogout = () => {
-    clearAuth();
-    setAuth(null);
-    setIsOpen(false);
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } finally {
+      clearAuth();
+      setAuth(null);
+      setIsOpen(false);
+    }
   };
 
   return (
