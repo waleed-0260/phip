@@ -7,22 +7,16 @@ import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatCard from "@/components/dashboard/StatCard";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import {
-  demoHospital,
-  demoStats,
-  formatDate,
-  formatDateTime,
-  getRecentAuditLogs,
-  getRecentRecords,
-} from "@/lib/demo-data";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { getDashboard } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Dashboard",
 };
 
-export default function DashboardPage() {
-  const recentRecords = getRecentRecords(5);
-  const recentActivity = getRecentAuditLogs(5);
+export default async function DashboardPage() {
+  const { stats, hospitalName, licenseNumber, ownerName, location, recentRecords, recentActivity } =
+    await getDashboard();
 
   return (
     <div>
@@ -42,18 +36,18 @@ export default function DashboardPage() {
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Linked patients"
-          value={demoStats.totalPatients}
+          value={stats.total_patients}
           hint="Patients shared with this hospital"
         />
         <StatCard
           label="Medical records"
-          value={demoStats.totalRecords}
-          hint={`${demoStats.activeRecords} active · ${demoStats.archivedRecords} archived`}
+          value={stats.total_records}
+          hint={`${stats.active_records} active · ${stats.archived_records} archived`}
         />
         <StatCard
           label="Prescriptions"
-          value={demoStats.totalPrescriptions}
-          hint="Active prescriptions in this workspace"
+          value={stats.total_prescriptions}
+          hint="Prescriptions in this workspace"
         />
         <StatCard
           label="Recent activity"
@@ -118,18 +112,18 @@ export default function DashboardPage() {
           >
             <DetailList
               items={[
-                { label: "Hospital", value: demoHospital.name },
-                {
-                  label: "License",
-                  value: (
-                    <span className="font-mono text-xs">{demoHospital.license_number}</span>
-                  ),
-                },
-                { label: "Owner", value: demoHospital.owner_name },
-                {
-                  label: "Location",
-                  value: `${demoHospital.city}, ${demoHospital.province}`,
-                },
+                { label: "Hospital", value: hospitalName },
+                  {
+                    label: "License",
+                    value: (
+                      <span className="font-mono text-xs">{licenseNumber}</span>
+                    ),
+                  },
+                  { label: "Owner", value: ownerName },
+                  {
+                    label: "Location",
+                    value: location,
+                  },
               ]}
             />
           </Card>

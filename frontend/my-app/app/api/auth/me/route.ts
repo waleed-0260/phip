@@ -36,7 +36,8 @@ export async function GET() {
     }
 
     return NextResponse.json(data, { status: 200 });
-  } catch {
+  } catch (error) {
+    console.error("Session proxy failed to reach backend:", error);
     return NextResponse.json(
       { message: "Unable to reach the authentication server" },
       { status: 502 },

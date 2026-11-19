@@ -10,7 +10,8 @@ import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import FormField, { inputClass } from "@/components/FormField";
-import { formatDateTime, getDemoRecord } from "@/lib/demo-data";
+import { formatDateTime } from "@/lib/format";
+import { getRecord, getRecordDetails } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Record details",
@@ -32,13 +33,16 @@ export default async function RecordPage({
   params: Promise<{ recordId: string }>;
 }) {
   const { recordId } = await params;
-  const record = getDemoRecord(Number(recordId));
+  const record = await getRecord(recordId);
 
   if (!record) {
     notFound();
   }
 
-  const details = Object.entries(record.details);
+  const linkedDetails = record.patientId
+    ? await getRecordDetails(record.patientId, recordId)
+    : null;
+  const details = Object.entries(linkedDetails?.details ?? record.details);
 
   return (
     <div>

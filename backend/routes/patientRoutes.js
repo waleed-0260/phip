@@ -15,6 +15,7 @@ router.patch('/patients/:patientId', patientController.updatePatient);
 router.patch('/patients/:patientId/link', patientController.updatePatientLink);
 
 router.get('/patients/:patientId/records', patientController.listPatientRecords);
+router.get('/patients/:patientId/records/:recordId', patientController.getPatientRecord);
 router.post('/patients/:patientId/records', patientController.createPatientRecord);
 
 router.get('/patients/:patientId/prescriptions', prescriptionController.listForPatient);

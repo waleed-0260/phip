@@ -7,13 +7,8 @@ import Card from "@/components/dashboard/Card";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import {
-  formatDate,
-  formatDateTime,
-  getDemoPatient,
-  getPatientPrescriptions,
-  getPatientRecords,
-} from "@/lib/demo-data";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { getPatientDetail } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Patient details",
@@ -25,20 +20,19 @@ export default async function PatientPage({
   params: Promise<{ patientId: string }>;
 }) {
   const { patientId } = await params;
-  const patient = getDemoPatient(patientId);
+  const detail = await getPatientDetail(patientId);
 
-  if (!patient) {
+  if (!detail) {
     notFound();
   }
 
-  const records = getPatientRecords(patient.id);
-  const prescriptions = getPatientPrescriptions(patient.id);
+  const { patient, counts, records, prescriptions } = detail;
 
   return (
     <div>
       <PageHeader
         title={patient.fullName}
-        description={`${patient.phipId} · ${patient.localMrn} · ${patient.city}`}
+        description={`${patient.phipId} · ${patient.localMrn || "No MRN"} · ${patient.city || "Location not recorded"}`}
         actions={
           <>
             <ButtonLink href={`/dashboard/patients/${patient.id}/edit`} variant="outline">
@@ -72,13 +66,13 @@ export default async function PatientPage({
           <DetailList
             items={[
               { label: "PHIP ID", value: patient.phipId },
-              { label: "National ID type", value: patient.nationalIdType },
+              { label: "National ID type", value: patient.nationalIdType || "—" },
               { label: "Date of birth", value: formatDate(patient.dateOfBirth) },
-              { label: "Gender", value: patient.gender },
-              { label: "Blood group", value: patient.bloodGroup },
-              { label: "Phone", value: patient.phone },
-              { label: "Father or guardian", value: patient.fatherOrGuardian },
-              { label: "City", value: patient.city },
+              { label: "Gender", value: patient.gender || "—" },
+              { label: "Blood group", value: patient.bloodGroup || "—" },
+              { label: "Phone", value: patient.phone || "—" },
+              { label: "Father or guardian", value: patient.fatherOrGuardian || "—" },
+              { label: "City", value: patient.city || "—" },
             ]}
           />
         </Card>
@@ -113,7 +107,7 @@ export default async function PatientPage({
       <Card
         className="mt-6"
         title="Medical records"
-        description={`${records.length} record${records.length === 1 ? "" : "s"} for this patient.`}
+        description={`${counts.records} record${counts.records === 1 ? "" : "s"} for this patient.`}
         actions={
           <Link
             href={`/dashboard/patients/${patient.id}/records/new`}
@@ -183,7 +177,7 @@ export default async function PatientPage({
       <Card
         className="mt-6"
         title="Prescriptions"
-        description={`${prescriptions.length} prescription${prescriptions.length === 1 ? "" : "s"} for this patient.`}
+        description={`${counts.prescriptions} prescription${counts.prescriptions === 1 ? "" : "s"} for this patient.`}
         actions={
           <Link
             href={`/dashboard/patients/${patient.id}/prescriptions/new`}

@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import RecordForm from "@/components/forms/RecordForm";
-import { getDemoPatient } from "@/lib/demo-data";
+import { getPatient } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "New patient record",
@@ -17,11 +17,13 @@ export default async function NewPatientRecordPage({
   params: Promise<{ patientId: string }>;
 }) {
   const { patientId } = await params;
-  const patient = getDemoPatient(patientId);
+  const detail = await getPatient(patientId);
 
-  if (!patient) {
+  if (!detail) {
     notFound();
   }
+
+  const { patient } = detail;
 
   return (
     <div>

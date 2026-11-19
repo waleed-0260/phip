@@ -1,17 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import ButtonLink from "@/components/ButtonLink";
+import ButtonLink, { buttonStyles } from "@/components/ButtonLink";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import { formatDate, getRecentRecords } from "@/lib/demo-data";
+import { inputClass } from "@/components/FormField";
+import { formatDate } from "@/lib/format";
+import {
+  nonnegativeInt,
+  pageHref,
+  positiveInt,
+  single,
+  type SearchParams,
+} from "@/lib/page-params";
+import { getRecords } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Records",
 };
 
-export default function RecordsPage() {
-  const records = getRecentRecords(50);
+export default async function RecordsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  const status = single(params.status);
+  const limit = positiveInt(single(params.limit), 50);
+  const offset = nonnegativeInt(single(params.offset));
+  const { records, pagination } = await getRecords({ status, limit, offset });
+  const hasPrevious = offset > 0;
+  const hasNext = offset + records.length < pagination.total;
 
   return (
     <div>
@@ -22,6 +41,35 @@ export default function RecordsPage() {
       />
 
       <Card className="mt-6">
+        <form method="get" className="flex flex-wrap items-end gap-4 pb-5">
+          <div>
+            <label
+              htmlFor="record-status"
+              className="mb-1 block text-xs font-semibold uppercase tracking-wide text-green-70"
+            >
+              Status
+            </label>
+            <select
+              id="record-status"
+              name="status"
+              defaultValue={status}
+              className={inputClass}
+            >
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="pending">Pending</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+          <button type="submit" className={buttonStyles("solid")}>
+            Apply filters
+          </button>
+        </form>
+
+        <p className="border-t border-green-15 py-3 text-xs text-green-70">
+          {pagination.total} record{pagination.total === 1 ? "" : "s"} in this workspace.
+        </p>
+
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead>
@@ -58,10 +106,12 @@ export default function RecordsPage() {
                         {record.patientName}
                       </Link>
                     ) : (
-                      <span className="font-semibold text-green">{record.patientName}</span>
+                      <span className="font-semibold text-green">
+                        {record.patientName}
+                      </span>
                     )}
                     <p className="mt-1 font-mono text-xs text-green-70">
-                      {record.patientIdentifier}
+                      {record.patientIdentifier || "—"}
                     </p>
                   </td>
                   <td className="px-4 py-4 capitalize text-green-70">
@@ -69,7 +119,7 @@ export default function RecordsPage() {
                   </td>
                   <td className="max-w-md px-4 py-4">
                     <p className="line-clamp-2 text-sm leading-6 text-green-70">
-                      {record.description}
+                      {record.description || "—"}
                     </p>
                   </td>
                   <td className="px-4 py-4">
@@ -88,9 +138,45 @@ export default function RecordsPage() {
                   </td>
                 </tr>
               ))}
+              {records.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-sm text-green-70">
+                    No records match this filter.
+                  </td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
         </div>
+
+        {hasPrevious || hasNext ? (
+          <div className="flex items-center justify-between gap-4 border-t border-green-15 pt-4 text-sm">
+            {hasPrevious ? (
+              <Link
+                href={pageHref("/dashboard/records", params, {
+                  offset: Math.max(0, offset - limit),
+                })}
+                className="font-semibold text-green underline underline-offset-4"
+              >
+                Previous
+              </Link>
+            ) : (
+              <span />
+            )}
+            {hasNext ? (
+              <Link
+                href={pageHref("/dashboard/records", params, {
+                  offset: offset + limit,
+                })}
+                className="font-semibold text-green underline underline-offset-4"
+              >
+                Next
+              </Link>
+            ) : (
+              <span />
+            )}
+          </div>
+        ) : null}
       </Card>
     </div>
   );

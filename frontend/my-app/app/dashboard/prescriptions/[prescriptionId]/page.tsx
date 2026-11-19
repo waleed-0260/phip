@@ -4,14 +4,11 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import ButtonLink from "@/components/ButtonLink";
 import Card from "@/components/dashboard/Card";
-import DemoButton from "@/components/dashboard/DemoButton";
+import DeletePrescriptionButton from "@/components/forms/DeletePrescriptionButton";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
-import {
-  formatDateTime,
-  getDemoPrescription,
-  getDemoRecord,
-} from "@/lib/demo-data";
+import { formatDateTime } from "@/lib/format";
+import { getPrescription, getRecord } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Prescription details",
@@ -23,14 +20,15 @@ export default async function PrescriptionPage({
   params: Promise<{ prescriptionId: string }>;
 }) {
   const { prescriptionId } = await params;
-  const prescription = getDemoPrescription(Number(prescriptionId));
+  const prescription = await getPrescription(prescriptionId);
 
   if (!prescription) {
     notFound();
   }
 
-  const linkedRecord =
-    prescription.recordId === null ? null : getDemoRecord(prescription.recordId);
+  const linkedRecord = prescription.recordId
+    ? await getRecord(String(prescription.recordId))
+    : null;
 
   return (
     <div>
@@ -159,11 +157,7 @@ export default async function PrescriptionPage({
           title="Prescription actions"
           description="Prescriptions are soft-deleted so the audit history remains intact."
         >
-          <DemoButton
-            label="Delete prescription"
-            variant="outline"
-            message="Preview only — no prescription was deleted."
-          />
+          <DeletePrescriptionButton prescriptionId={prescription.id} />
         </Card>
       </div>
     </div>

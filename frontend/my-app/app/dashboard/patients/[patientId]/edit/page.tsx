@@ -6,7 +6,7 @@ import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import PatientEditForm from "@/components/forms/PatientEditForm";
 import PatientLinkForm from "@/components/forms/PatientLinkForm";
-import { getDemoPatient } from "@/lib/demo-data";
+import { getPatient } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Edit patient",
@@ -18,11 +18,13 @@ export default async function EditPatientPage({
   params: Promise<{ patientId: string }>;
 }) {
   const { patientId } = await params;
-  const patient = getDemoPatient(patientId);
+  const detail = await getPatient(patientId);
 
-  if (!patient) {
+  if (!detail) {
     notFound();
   }
+
+  const { patient } = detail;
 
   return (
     <div>

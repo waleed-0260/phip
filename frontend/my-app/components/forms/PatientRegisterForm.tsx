@@ -1,9 +1,62 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import FormField, { inputClass } from "@/components/FormField";
 import DemoForm from "@/components/dashboard/DemoForm";
+import {
+  ApiError,
+  registerPatient,
+  type PatientRegisterInput,
+} from "@/lib/api";
 
 export default function PatientRegisterForm() {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    const data = new FormData(event.currentTarget);
+    const text = (key: string) => String(data.get(key) ?? "").trim();
+    const optional = (key: string) => text(key) || null;
+
+    const payload: PatientRegisterInput = {
+      national_id_type: text("national_id_type"),
+      national_id: text("national_id"),
+      full_name: text("full_name"),
+      date_of_birth: text("date_of_birth"),
+      father_or_guardian: optional("father_or_guardian"),
+      gender: optional("gender"),
+      blood_group: optional("blood_group"),
+      phone: optional("phone"),
+      city: optional("city"),
+      local_mrn: optional("local_mrn"),
+    };
+
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const result = await registerPatient(payload);
+      router.push(`/dashboard/patients/${result.patient.id}`);
+      router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Unable to register the patient. Please try again.",
+      );
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <DemoForm submitLabel="Register or link patient" cancelHref="/dashboard/patients">
+    <DemoForm
+      submitLabel="Register or link patient"
+      cancelHref="/dashboard/patients"
+      onSubmit={onSubmit}
+      submitting={submitting}
+    >
       <p className="rounded-md border border-green-15 bg-mint p-3 text-sm leading-6 text-green">
         If the national ID already exists in PHIP, this hospital will link to the
         existing patient record instead of creating a duplicate. The relationship
@@ -122,6 +175,12 @@ export default function PatientRegisterForm() {
         </FormField>
 
       </div>
+
+      {error ? (
+        <p role="alert" className="text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      ) : null}
     </DemoForm>
   );
 }

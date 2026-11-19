@@ -10,6 +10,7 @@ const {
   RECORD_STATUSES,
   cleanString,
   isUuid,
+  parsePositiveInt,
   normalizeNationalIdType,
   validateFullName,
   validateDateOfBirth,
@@ -426,6 +427,38 @@ async function createPatientRecord(req, res, next) {
   }
 }
 
+async function getPatientRecord(req, res, next) {
+  try {
+    const patientId = parsePatientId(req, res);
+    if (!patientId) {
+      return undefined;
+    }
+
+    const recordId = parsePositiveInt(req.params.recordId);
+    if (!recordId) {
+      return res.status(400).json({ message: 'Invalid record id' });
+    }
+
+    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    if (!linked) {
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+
+    const record = await patientRecordModel.findByIdForPatient(
+      req.hospital.id,
+      patientId,
+      recordId,
+    );
+    if (!record) {
+      return res.status(404).json({ message: 'Record not found' });
+    }
+
+    return res.status(200).json({ record });
+  } catch (err) {
+    return handleKnownError(err, res, next);
+  }
+}
+
 module.exports = {
   createOrLinkPatient,
   listPatients,
@@ -433,5 +466,6 @@ module.exports = {
   updatePatient,
   updatePatientLink,
   listPatientRecords,
+  getPatientRecord,
   createPatientRecord,
 };

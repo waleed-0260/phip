@@ -1,3 +1,5 @@
+import { getAuth } from "@/lib/auth";
+
 export type Hospital = {
   id: number;
   name: string;
@@ -27,6 +29,59 @@ export type RegisterInput = {
 export type LoginInput = {
   licenseNumber: string;
   password: string;
+};
+
+export type ProfileInput = {
+  name: string;
+  city: string;
+  province: string;
+  district: string;
+  ownerName: string;
+};
+
+export type PatientRegisterInput = {
+  national_id_type: string;
+  national_id: string;
+  full_name: string;
+  date_of_birth: string;
+  gender?: string | null;
+  father_or_guardian?: string | null;
+  blood_group?: string | null;
+  phone?: string | null;
+  city?: string | null;
+  local_mrn?: string | null;
+};
+
+export type PatientUpdateInput = {
+  full_name?: string;
+  father_or_guardian?: string | null;
+  date_of_birth?: string;
+  gender?: string | null;
+  blood_group?: string | null;
+  phone?: string | null;
+  city?: string | null;
+};
+
+export type PatientLinkInput = {
+  local_mrn?: string | null;
+  status?: "active" | "discharged";
+  last_visit_at?: string | null;
+};
+
+export type PrescriptionItemInput = {
+  medicine_name: string;
+  dosage?: string | null;
+  frequency?: string | null;
+  duration_days?: number | null;
+  instructions?: string | null;
+};
+
+export type PrescriptionInput = {
+  items: PrescriptionItemInput[];
+  doctor_name?: string | null;
+  diagnosis?: string | null;
+  notes?: string | null;
+  record_id?: number;
 };
 
 export class ApiError extends Error {
@@ -94,4 +149,73 @@ export function logout(): Promise<{ ok: boolean }> {
 
 export function getMe(): Promise<{ hospital: Hospital }> {
   return request<{ hospital: Hospital }>("/api/auth/me");
+}
+
+function hospitalPath(suffix: string): string {
+  const hospital = getAuth()?.hospital;
+  if (!hospital) {
+    throw new ApiError("No hospital session found. Please log in again.", 401);
+  }
+  return `/api/backend/hospitals/${hospital.id}${suffix}`;
+}
+
+export function updateProfile(
+  input: ProfileInput,
+): Promise<{ hospital: Hospital }> {
+  return request(hospitalPath("/profile"), {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function registerPatient(input: PatientRegisterInput): Promise<{
+  message: string;
+  patient: { id: string };
+  already_existed: boolean;
+}> {
+  return request(hospitalPath("/patients"), {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updatePatient(
+  patientId: string,
+  input: PatientUpdateInput,
+): Promise<{ message: string; patient: { id: string } }> {
+  return request(hospitalPath(`/patients/${encodeURIComponent(patientId)}`), {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updatePatientLink(
+  patientId: string,
+  input: PatientLinkInput,
+): Promise<{ message: string; link: { local_mrn: string | null } }> {
+  return request(hospitalPath(`/patients/${encodeURIComponent(patientId)}/link`), {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+export function createPrescription(
+  patientId: string,
+  input: PrescriptionInput,
+): Promise<{ prescription: { id: number } }> {
+  return request(
+    hospitalPath(`/patients/${encodeURIComponent(patientId)}/prescriptions`),
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deletePrescription(
+  prescriptionId: number,
+): Promise<{ message: string }> {
+  return request(hospitalPath(`/prescriptions/${prescriptionId}`), {
+    method: "DELETE",
+  });
 }

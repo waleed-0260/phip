@@ -48,7 +48,8 @@ async function forward(request: NextRequest, { params }: RouteParams) {
       status: response.status,
       headers: responseHeaders,
     });
-  } catch {
+  } catch (error) {
+    console.error("Backend proxy failed to reach backend:", error);
     return NextResponse.json(
       { message: "Unable to reach the API server" },
       { status: 502 },

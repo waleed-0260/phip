@@ -1,12 +1,57 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import FormField, { inputClass } from "@/components/FormField";
 import DemoForm from "@/components/dashboard/DemoForm";
-import type { DemoPatient } from "@/lib/demo-data";
+import { ApiError, updatePatient, type PatientUpdateInput } from "@/lib/api";
+import type { Patient } from "@/lib/types";
 
-export default function PatientEditForm({ patient }: { patient: DemoPatient }) {
+export default function PatientEditForm({ patient }: { patient: Patient }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    const data = new FormData(event.currentTarget);
+    const text = (key: string) => String(data.get(key) ?? "").trim();
+
+    const payload: PatientUpdateInput = {
+      full_name: text("full_name"),
+      date_of_birth: text("date_of_birth"),
+      father_or_guardian: text("father_or_guardian") || null,
+      gender: text("gender") || null,
+      blood_group: text("blood_group") || null,
+      phone: text("phone") || null,
+      city: text("city") || null,
+    };
+
+    setError(null);
+    setSuccess(false);
+    setSubmitting(true);
+
+    try {
+      await updatePatient(patient.id, payload);
+      setSuccess(true);
+      router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Unable to update the patient. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <DemoForm
       submitLabel="Save patient details"
       cancelHref={`/dashboard/patients/${patient.id}`}
+      onSubmit={onSubmit}
+      submitting={submitting}
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField id="national_id_type" label="National ID type">
@@ -115,6 +160,17 @@ export default function PatientEditForm({ patient }: { patient: DemoPatient }) {
         National ID and PHIP ID cannot be changed. Local MRN and hospital status
         are managed separately in the hospital relationship form below.
       </p>
+
+      {error ? (
+        <p role="alert" className="text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      ) : null}
+      {success ? (
+        <p role="status" className="text-sm font-semibold text-green">
+          Patient details updated.
+        </p>
+      ) : null}
     </DemoForm>
   );
 }

@@ -1,18 +1,89 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import FormField, { inputClass } from "@/components/FormField";
 import DemoForm from "@/components/dashboard/DemoForm";
-import type { DemoPatient, DemoRecord } from "@/lib/demo-data";
+import {
+  ApiError,
+  createPrescription,
+  type PrescriptionItemInput,
+} from "@/lib/api";
+import type { MedicalRecord, Patient } from "@/lib/types";
 
 export default function PrescriptionForm({
   patient,
   records,
 }: {
-  patient: DemoPatient;
-  records: DemoRecord[];
+  patient: Patient;
+  records: MedicalRecord[];
 }) {
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    const data = new FormData(event.currentTarget);
+    const text = (key: string) => String(data.get(key) ?? "").trim();
+
+    const itemRows: Record<number, Record<string, string>> = {};
+    for (const [key, value] of data.entries()) {
+      const match = key.match(/^items\[(\d+)\]\[(\w+)\]$/);
+      if (!match) {
+        continue;
+      }
+      const index = Number(match[1]);
+      itemRows[index] = itemRows[index] ?? {};
+      itemRows[index][match[2]] = String(value).trim();
+    }
+
+    const items: PrescriptionItemInput[] = Object.values(itemRows)
+      .filter((row) => row.medicine_name)
+      .map((row) => ({
+        medicine_name: row.medicine_name,
+        dosage: row.dosage || null,
+        frequency: row.frequency || null,
+        duration_days: row.duration_days ? Number(row.duration_days) : null,
+        instructions: row.instructions || null,
+      }));
+
+    if (items.length === 0) {
+      setError("Add at least one medicine to this prescription.");
+      return;
+    }
+
+    const recordId = text("record_id");
+    const payload = {
+      items,
+      doctor_name: text("doctor_name") || null,
+      diagnosis: text("diagnosis") || null,
+      notes: text("notes") || null,
+      ...(recordId ? { record_id: Number(recordId) } : {}),
+    };
+
+    setError(null);
+    setSubmitting(true);
+
+    try {
+      const result = await createPrescription(patient.id, payload);
+      router.push(`/dashboard/prescriptions/${result.prescription.id}`);
+      router.refresh();
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Unable to create the prescription. Please try again.",
+      );
+      setSubmitting(false);
+    }
+  };
+
   return (
     <DemoForm
       submitLabel="Create prescription"
       cancelHref={`/dashboard/patients/${patient.id}`}
+      onSubmit={onSubmit}
+      submitting={submitting}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-green-15 bg-mint p-4">
         <div>
@@ -70,7 +141,9 @@ export default function PrescriptionForm({
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-heading text-lg font-semibold text-green">Medicines</h3>
-          <span className="text-xs text-green-70">Preview includes two items</span>
+          <span className="text-xs text-green-70">
+            Enter at least one medicine
+          </span>
         </div>
 
         {[1, 2].map((itemNumber) => (
@@ -145,6 +218,12 @@ export default function PrescriptionForm({
           </fieldset>
         ))}
       </div>
+
+      {error ? (
+        <p role="alert" className="text-sm font-semibold text-red-700">
+          {error}
+        </p>
+      ) : null}
     </DemoForm>
   );
 }

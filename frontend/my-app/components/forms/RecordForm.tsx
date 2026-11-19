@@ -1,6 +1,6 @@
 import FormField, { inputClass } from "@/components/FormField";
 import DemoForm from "@/components/dashboard/DemoForm";
-import type { DemoPatient } from "@/lib/demo-data";
+import type { Patient } from "@/lib/types";
 
 const RECORD_TYPES = [
   ["consultation", "Consultation"],
@@ -12,7 +12,7 @@ const RECORD_TYPES = [
   ["other", "Other"],
 ] as const;
 
-export default function RecordForm({ patient }: { patient?: DemoPatient }) {
+export default function RecordForm({ patient }: { patient?: Patient }) {
   return (
     <DemoForm
       submitLabel="Create record"

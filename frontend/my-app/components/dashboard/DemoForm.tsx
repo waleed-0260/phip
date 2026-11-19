@@ -9,39 +9,49 @@ type DemoFormProps = {
   children: ReactNode;
   submitLabel?: string;
   cancelHref?: string;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void | Promise<void>;
+  submitting?: boolean;
 };
 
 export default function DemoForm({
   children,
   submitLabel = "Save",
   cancelHref,
+  onSubmit,
+  submitting = false,
 }: DemoFormProps) {
   const [submitted, setSubmitted] = useState(false);
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
+    if (!onSubmit) {
+      setSubmitted(true);
+      return;
+    }
+    await onSubmit(event);
   };
 
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {children}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-green-15 pt-5">
-        <button type="submit" className={buttonStyles("solid")}>
-          {submitLabel}
+        <button type="submit" disabled={submitting} className={buttonStyles("solid")}>
+          {submitting ? "Saving..." : submitLabel}
         </button>
         {cancelHref ? (
           <Link href={cancelHref} className={buttonStyles("outline")}>
             Cancel
           </Link>
         ) : null}
-        <p className="text-xs text-green-70">
-          UI preview only — this form is not connected to the backend yet.
-        </p>
+        {!onSubmit ? (
+          <p className="text-xs text-green-70">
+            UI preview only — this form is not connected to the backend yet.
+          </p>
+        ) : null}
       </div>
 
-      {submitted ? (
+      {!onSubmit && submitted ? (
         <div
           role="status"
           className="flex items-start gap-2 rounded-md border border-green bg-mint p-3 text-sm font-semibold text-green"

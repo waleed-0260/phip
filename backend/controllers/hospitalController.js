@@ -1,5 +1,7 @@
 const hospitalModel = require('../models/hospitalModel');
 const recordModel = require('../models/recordModel');
+const patientModel = require('../models/patientModel');
+const prescriptionModel = require('../models/prescriptionModel');
 const auditModel = require('../models/auditModel');
 
 const RECORD_STATUSES = ['active', 'pending', 'archived'];
@@ -41,15 +43,22 @@ async function getDashboard(req, res, next) {
   try {
     const hospitalId = req.hospital.id;
 
-    const [stats, recentRecords, recentActivity] = await Promise.all([
-      recordModel.getStats(hospitalId),
-      recordModel.listByHospital(hospitalId, { limit: 5 }),
-      auditModel.listByHospital(hospitalId, { limit: 5 }),
-    ]);
+    const [recordStats, totalPatients, totalPrescriptions, recentRecords, recentActivity] =
+      await Promise.all([
+        recordModel.getStats(hospitalId),
+        patientModel.countLinkedPatients(hospitalId),
+        prescriptionModel.countByHospital(hospitalId),
+        recordModel.listByHospital(hospitalId, { limit: 5 }),
+        auditModel.listByHospital(hospitalId, { limit: 5 }),
+      ]);
 
     return res.status(200).json({
       hospital: req.hospital,
-      stats,
+      stats: {
+        ...recordStats,
+        total_patients: totalPatients,
+        total_prescriptions: totalPrescriptions,
+      },
       recentRecords,
       recentActivity,
     });
