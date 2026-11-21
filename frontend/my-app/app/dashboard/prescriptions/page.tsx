@@ -6,6 +6,7 @@ import PageHeader from "@/components/dashboard/PageHeader";
 import { inputClass } from "@/components/FormField";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDate } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import {
   nonnegativeInt,
   pageHref,
@@ -24,7 +25,7 @@ export default async function PrescriptionsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requirePermission("prescription:read");
+  const session = await requirePermission("prescription:read");
 
   const params = await searchParams;
   const search = single(params.search);
@@ -40,9 +41,11 @@ export default async function PrescriptionsPage({
         title="Prescriptions"
         description="Prescriptions issued by this hospital. New prescriptions are created from a linked patient's page."
         actions={
-          <ButtonLink href="/dashboard/patients" variant="outline">
-            Choose patient
-          </ButtonLink>
+          can(session.role, "prescription:write") ? (
+            <ButtonLink href="/dashboard/patients" variant="outline">
+              Choose patient
+            </ButtonLink>
+          ) : undefined
         }
       />
 

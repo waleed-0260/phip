@@ -9,6 +9,7 @@ import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import { getPatientDetail } from "@/lib/server-api";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default async function PatientPage({
 }: {
   params: Promise<{ patientId: string }>;
 }) {
-  await requirePermission("patient:read");
+  const session = await requirePermission("patient:read");
 
   const { patientId } = await params;
   const detail = await getPatientDetail(patientId);
@@ -30,6 +31,11 @@ export default async function PatientPage({
   }
 
   const { patient, counts, records, prescriptions } = detail;
+  const canWritePatient = can(session.role, "patient:write");
+  const canReadRecords = can(session.role, "record:read");
+  const canWriteRecords = can(session.role, "record:write");
+  const canReadPrescriptions = can(session.role, "prescription:read");
+  const canWritePrescriptions = can(session.role, "prescription:write");
 
   return (
     <div>
@@ -37,20 +43,28 @@ export default async function PatientPage({
         title={patient.fullName}
         description={`${patient.phipId} · ${patient.localMrn || "No MRN"} · ${patient.city || "Location not recorded"}`}
         actions={
+          canWritePatient || canWriteRecords || canWritePrescriptions ? (
           <>
-            <ButtonLink href={`/dashboard/patients/${patient.id}/edit`} variant="outline">
-              {patient.createdByThisHospital ? "Edit details" : "Manage link"}
-            </ButtonLink>
-            <ButtonLink href={`/dashboard/patients/${patient.id}/records/new`}>
-              New record
-            </ButtonLink>
-            <ButtonLink
-              href={`/dashboard/patients/${patient.id}/prescriptions/new`}
-              variant="outline"
-            >
-              New prescription
-            </ButtonLink>
+            {canWritePatient ? (
+              <ButtonLink href={`/dashboard/patients/${patient.id}/edit`} variant="outline">
+                {patient.createdByThisHospital ? "Edit details" : "Manage link"}
+              </ButtonLink>
+            ) : null}
+            {canWriteRecords ? (
+              <ButtonLink href={`/dashboard/patients/${patient.id}/records/new`}>
+                New record
+              </ButtonLink>
+            ) : null}
+            {canWritePrescriptions ? (
+              <ButtonLink
+                href={`/dashboard/patients/${patient.id}/prescriptions/new`}
+                variant="outline"
+              >
+                New prescription
+              </ButtonLink>
+            ) : null}
           </>
+          ) : undefined
         }
       />
 
@@ -83,12 +97,14 @@ export default async function PatientPage({
         <Card
           title="Hospital relationship"
           actions={
-            <Link
-              href={`/dashboard/patients/${patient.id}/edit`}
-              className="text-sm font-semibold text-green underline underline-offset-4"
-            >
-              Manage
-            </Link>
+            canWritePatient ? (
+              <Link
+                href={`/dashboard/patients/${patient.id}/edit`}
+                className="text-sm font-semibold text-green underline underline-offset-4"
+              >
+                Manage
+              </Link>
+            ) : undefined
           }
         >
           <DetailList
@@ -107,17 +123,20 @@ export default async function PatientPage({
         </Card>
       </div>
 
+      {canReadRecords ? (
       <Card
         className="mt-6"
         title="Medical records"
         description={`${counts.records} record${counts.records === 1 ? "" : "s"} for this patient.`}
         actions={
-          <Link
-            href={`/dashboard/patients/${patient.id}/records/new`}
-            className="text-sm font-semibold text-green underline underline-offset-4"
-          >
-            Add record
-          </Link>
+          canWriteRecords ? (
+            <Link
+              href={`/dashboard/patients/${patient.id}/records/new`}
+              className="text-sm font-semibold text-green underline underline-offset-4"
+            >
+              Add record
+            </Link>
+          ) : undefined
         }
       >
         {records.length > 0 ? (
@@ -176,18 +195,22 @@ export default async function PatientPage({
           <p className="text-sm text-green-70">No records for this patient yet.</p>
         )}
       </Card>
+      ) : null}
 
+      {canReadPrescriptions ? (
       <Card
         className="mt-6"
         title="Prescriptions"
         description={`${counts.prescriptions} prescription${counts.prescriptions === 1 ? "" : "s"} for this patient.`}
         actions={
-          <Link
-            href={`/dashboard/patients/${patient.id}/prescriptions/new`}
-            className="text-sm font-semibold text-green underline underline-offset-4"
-          >
-            Add prescription
-          </Link>
+          canWritePrescriptions ? (
+            <Link
+              href={`/dashboard/patients/${patient.id}/prescriptions/new`}
+              className="text-sm font-semibold text-green underline underline-offset-4"
+            >
+              Add prescription
+            </Link>
+          ) : undefined
         }
       >
         {prescriptions.length > 0 ? (
@@ -244,6 +267,7 @@ export default async function PatientPage({
           <p className="text-sm text-green-70">No prescriptions for this patient yet.</p>
         )}
       </Card>
+      ) : null}
     </div>
   );
 }

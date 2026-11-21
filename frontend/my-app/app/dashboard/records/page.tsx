@@ -7,6 +7,7 @@ import StatusBadge from "@/components/dashboard/StatusBadge";
 import { inputClass } from "@/components/FormField";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDate } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import {
   nonnegativeInt,
   pageHref,
@@ -25,7 +26,7 @@ export default async function RecordsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requirePermission("record:read");
+  const session = await requirePermission("record:read");
 
   const params = await searchParams;
   const status = single(params.status);
@@ -40,7 +41,11 @@ export default async function RecordsPage({
       <PageHeader
         title="Medical records"
         description="Hospital records including patient-linked clinical entries and walk-in records."
-        actions={<ButtonLink href="/dashboard/records/new">New record</ButtonLink>}
+        actions={
+          can(session.role, "record:write") ? (
+            <ButtonLink href="/dashboard/records/new">New record</ButtonLink>
+          ) : undefined
+        }
       />
 
       <Card className="mt-6">

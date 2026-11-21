@@ -12,6 +12,7 @@ import StatusBadge from "@/components/dashboard/StatusBadge";
 import FormField, { inputClass } from "@/components/FormField";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import { getRecord, getRecordDetails } from "@/lib/server-api";
 
 export const metadata: Metadata = {
@@ -33,7 +34,7 @@ export default async function RecordPage({
 }: {
   params: Promise<{ recordId: string }>;
 }) {
-  await requirePermission("record:read");
+  const session = await requirePermission("record:read");
 
   const { recordId } = await params;
   const record = await getRecord(recordId);
@@ -46,6 +47,7 @@ export default async function RecordPage({
     ? await getRecordDetails(record.patientId, recordId)
     : null;
   const details = Object.entries(linkedDetails?.details ?? record.details);
+  const canWriteRecord = can(session.role, "record:write");
 
   return (
     <div>
@@ -134,6 +136,8 @@ export default async function RecordPage({
         </div>
 
         <div className="space-y-6">
+          {canWriteRecord ? (
+          <>
           <Card title="Update record" description="Change the record status.">
             <DemoForm
               submitLabel="Update record"
@@ -164,6 +168,8 @@ export default async function RecordPage({
               message="Preview only — no record was deleted."
             />
           </Card>
+          </>
+          ) : null}
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ import StatusBadge from "@/components/dashboard/StatusBadge";
 import { inputClass } from "@/components/FormField";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDate } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import {
   nonnegativeInt,
   pageHref,
@@ -25,7 +26,7 @@ export default async function PatientsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  await requirePermission("patient:read");
+  const session = await requirePermission("patient:read");
 
   const params = await searchParams;
   const search = single(params.search);
@@ -43,7 +44,9 @@ export default async function PatientsPage({
         title="Patients"
         description="Patients linked to this hospital workspace. Registering an existing national ID creates a link instead of a duplicate patient."
         actions={
-          <ButtonLink href="/dashboard/patients/new">Register patient</ButtonLink>
+          can(session.role, "patient:write") ? (
+            <ButtonLink href="/dashboard/patients/new">Register patient</ButtonLink>
+          ) : undefined
         }
       />
 

@@ -9,6 +9,7 @@ import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime } from "@/lib/format";
+import { can } from "@/lib/permissions";
 import { getPrescription, getRecord } from "@/lib/server-api";
 
 export const metadata: Metadata = {
@@ -20,7 +21,7 @@ export default async function PrescriptionPage({
 }: {
   params: Promise<{ prescriptionId: string }>;
 }) {
-  await requirePermission("prescription:read");
+  const session = await requirePermission("prescription:read");
 
   const { prescriptionId } = await params;
   const prescription = await getPrescription(prescriptionId);
@@ -32,6 +33,7 @@ export default async function PrescriptionPage({
   const linkedRecord = prescription.recordId
     ? await getRecord(String(prescription.recordId))
     : null;
+  const canWritePrescription = can(session.role, "prescription:write");
 
   return (
     <div>
@@ -46,11 +48,13 @@ export default async function PrescriptionPage({
             >
               View patient
             </ButtonLink>
-            <ButtonLink
-              href={`/dashboard/patients/${prescription.patientId}/prescriptions/new`}
-            >
-              New prescription
-            </ButtonLink>
+            {canWritePrescription ? (
+              <ButtonLink
+                href={`/dashboard/patients/${prescription.patientId}/prescriptions/new`}
+              >
+                New prescription
+              </ButtonLink>
+            ) : null}
           </>
         }
       />
@@ -156,12 +160,14 @@ export default async function PrescriptionPage({
           </Card>
         </div>
 
-        <Card
-          title="Prescription actions"
-          description="Prescriptions are soft-deleted so the audit history remains intact."
-        >
-          <DeletePrescriptionButton prescriptionId={prescription.id} />
-        </Card>
+        {canWritePrescription ? (
+          <Card
+            title="Prescription actions"
+            description="Prescriptions are soft-deleted so the audit history remains intact."
+          >
+            <DeletePrescriptionButton prescriptionId={prescription.id} />
+          </Card>
+        ) : null}
       </div>
     </div>
   );

@@ -16,28 +16,58 @@ import {
 import Logo from "@/components/Logo";
 import { logout } from "@/lib/api";
 import { clearAuth } from "@/lib/auth";
-import type { Role } from "@/lib/types";
+import { can, type Permission, type Role } from "@/lib/permissions";
 
 type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
-  adminOnly?: boolean;
+  permission: Permission;
 };
 
 const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/patients", label: "Patients", icon: Users },
-  { href: "/dashboard/records", label: "Records", icon: FileText },
-  { href: "/dashboard/prescriptions", label: "Prescriptions", icon: ClipboardList },
-  { href: "/dashboard/audit", label: "Audit log", icon: ScrollText },
+  {
+    href: "/dashboard",
+    label: "Dashboard",
+    icon: LayoutDashboard,
+    permission: "dashboard:view",
+  },
+  {
+    href: "/dashboard/patients",
+    label: "Patients",
+    icon: Users,
+    permission: "patient:read",
+  },
+  {
+    href: "/dashboard/records",
+    label: "Records",
+    icon: FileText,
+    permission: "record:read",
+  },
+  {
+    href: "/dashboard/prescriptions",
+    label: "Prescriptions",
+    icon: ClipboardList,
+    permission: "prescription:read",
+  },
+  {
+    href: "/dashboard/audit",
+    label: "Audit log",
+    icon: ScrollText,
+    permission: "audit:read",
+  },
   {
     href: "/dashboard/roles",
     label: "Assign roles",
     icon: ShieldCheck,
-    adminOnly: true,
+    permission: "roles:manage",
   },
-  { href: "/dashboard/profile", label: "Hospital profile", icon: Building2 },
+  {
+    href: "/dashboard/profile",
+    label: "Hospital profile",
+    icon: Building2,
+    permission: "hospital:manage",
+  },
 ];
 
 export default function Sidebar({
@@ -51,7 +81,7 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const visibleNav = NAV.filter((item) => !item.adminOnly || role === "admin");
+  const visibleNav = NAV.filter((item) => can(role, item.permission));
 
   const handleLogout = async () => {
     try {
