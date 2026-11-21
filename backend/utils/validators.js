@@ -5,6 +5,9 @@ const RECORD_STATUSES = ['active', 'pending', 'archived'];
 const LINK_STATUSES = ['active', 'discharged', 'revoked'];
 const EDITABLE_LINK_STATUSES = ['active', 'discharged'];
 
+const { isRole } = require('../constants/roles');
+
+
 class ValidationError extends Error {
   constructor(message) {
     super(message);
@@ -239,6 +242,20 @@ function validateEmail(value) {
   return email;
 }
 
+function validateRole(role) {
+  if (!role || typeof role !== 'string') {
+    throw new Error('Role is required');
+  }
+
+  const normalizedRole = role.trim().toLowerCase();
+
+  if (!isRole(normalizedRole)) {
+    throw new Error('Invalid role');
+  }
+
+  return normalizedRole;
+}
+
 function validatePassword(value) {
   if (typeof value !== 'string' || value.length < 8 || value.length > 128) {
     throw new ValidationError('password must be between 8 and 128 characters');
@@ -275,6 +292,7 @@ module.exports = {
   validateRecordStatus,
   validatePrescriptionItems,
   validateEmail,
+  validateRole,
   validatePassword,
   escapeLike,
 };

@@ -7,10 +7,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { ApiError, staffLogin } from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
+import { formatRole } from "@/lib/format";
 import { staffLoginSchema, type StaffLoginValues } from "@/lib/validators";
 import FormField, { inputClass } from "./FormField";
 import PasswordInput from "./PasswordInput";
 import { buttonStyles } from "./ButtonLink";
+
+const staffRoleOptions = ["admin", "doctor", "data_entry"] as const;
 
 export default function StaffLoginForm() {
   const router = useRouter();
@@ -22,6 +25,8 @@ export default function StaffLoginForm() {
   } = useForm<StaffLoginValues>({
     resolver: zodResolver(staffLoginSchema),
     defaultValues: {
+      role: "admin",
+      hospital_name: "",
       email: "",
       password: "",
     },
@@ -55,6 +60,41 @@ export default function StaffLoginForm() {
           <p>{formError}</p>
         </div>
       ) : null}
+
+      <FormField id="role" label="Role" error={errors.role?.message}>
+        <select
+          id="role"
+          className={inputClass}
+          aria-invalid={Boolean(errors.role)}
+          aria-describedby={errors.role ? "role-error" : undefined}
+          {...registerField("role")}
+        >
+          {staffRoleOptions.map((role) => (
+            <option key={role} value={role}>
+              {formatRole(role)}
+            </option>
+          ))}
+        </select>
+      </FormField>
+
+      <FormField
+        id="hospital_name"
+        label="Hospital name"
+        error={errors.hospital_name?.message}
+      >
+        <input
+          id="hospital_name"
+          type="text"
+          autoComplete="organization"
+          placeholder="Enter your hospital name"
+          className={inputClass}
+          aria-invalid={Boolean(errors.hospital_name)}
+          aria-describedby={
+            errors.hospital_name ? "hospital_name-error" : undefined
+          }
+          {...registerField("hospital_name")}
+        />
+      </FormField>
 
       <FormField id="email" label="Staff email" error={errors.email?.message}>
         <input

@@ -35,6 +35,8 @@ export type LoginInput = {
 };
 
 export type StaffLoginInput = {
+  role: Role;
+  hospital_name: string;
   email: string;
   password: string;
 };

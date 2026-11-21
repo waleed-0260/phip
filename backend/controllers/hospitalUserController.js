@@ -78,6 +78,7 @@ async function createUser(req, res, next) {
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
     const staff = await hospitalUserModel.createUser({
       hospitalId: req.hospital.id,
+      hospitalName: req.hospital.name,
       name,
       email,
       passwordHash,

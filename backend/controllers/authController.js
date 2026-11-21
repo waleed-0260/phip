@@ -2,7 +2,7 @@ const bcrypt = require('bcrypt');
 const hospitalModel = require('../models/hospitalModel');
 const hospitalUserModel = require('../models/hospitalUserModel');
 const { signToken } = require('../utils/token');
-
+const {validateEmail, validateRole} = require('../utils/validators');
 const SALT_ROUNDS = 12;
 
 async function register(req, res, next) {
@@ -59,31 +59,61 @@ async function login(req, res, next) {
 
 async function staffLogin(req, res, next) {
   try {
-    const { email, password } = req.body;
+    const { role, hospital_name, email, password } = req.body;
 
-    const staff = await hospitalUserModel.findByEmail(email, true);
+    // Validate required fields
+    if (!role || !hospital_name || !email || !password) {
+      return res.status(400).json({
+        message: 'Role, hospital name, email and password are required',
+      });
+    }
+
+    const validatedRole = validateRole(role);
+    const validatedEmail = validateEmail(email);
+    const validatedHospitalName = hospital_name.trim();
+
+    // Find staff using all three identification fields
+    const staff = await hospitalUserModel.findByLogin({
+      email: validatedEmail,
+      hospitalName: validatedHospitalName,
+      role: validatedRole,
+    });
+
     if (!staff) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({
+        message: 'Invalid login credentials',
+      });
     }
 
+    // Validate password
     const isMatch = await bcrypt.compare(password, staff.password_hash);
+
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({
+        message: 'Invalid login credentials',
+      });
     }
 
+    // Get hospital information
     const hospital = await hospitalModel.findById(staff.hospital_id);
+
     if (!hospital) {
-      return res.status(401).json({ message: 'Invalid email or password' });
+      return res.status(401).json({
+        message: 'Invalid login credentials',
+      });
     }
 
+    // Remove password hash before sending response
     delete staff.password_hash;
 
     return res.status(200).json({
+      message: 'Login successful',
       token: signToken(hospital, staff),
       hospital,
       staff,
       role: staff.role,
     });
+
   } catch (err) {
     return next(err);
   }

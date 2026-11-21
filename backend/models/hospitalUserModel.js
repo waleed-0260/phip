@@ -1,28 +1,29 @@
 const pool = require('../config/db');
 
 const PUBLIC_COLUMNS = `
-  id, hospital_id, name, email, role, status, created_at, updated_at
+  id, hospital_id, hospital_name, name, email, role, status, created_at, updated_at
 `;
 
-async function createUser({ hospitalId, name, email, passwordHash, role }) {
+async function createUser({ hospitalId, hospitalName, name, email, passwordHash, role }) {
   const { rows } = await pool.query(
-    `INSERT INTO hospital_users (hospital_id, name, email, password_hash, role)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO hospital_users (hospital_id, hospital_name, name, email, password_hash, role)
+     VALUES ($1, $2, $3, $4, $5, $6)
      RETURNING ${PUBLIC_COLUMNS}`,
-    [hospitalId, name, email, passwordHash, role]
+    [hospitalId, hospitalName, name, email, passwordHash, role]
   );
 
   return rows[0];
 }
 
-async function findByEmail(email, includePassword = false) {
-  const columns = includePassword ? `${PUBLIC_COLUMNS}, password_hash` : PUBLIC_COLUMNS;
-
+async function findByLogin({ email, hospitalName, role }) {
   const { rows } = await pool.query(
-    `SELECT ${columns}
+    `SELECT *
      FROM hospital_users
-     WHERE lower(email) = lower($1) AND status = 'active'`,
-    [email]
+     WHERE LOWER(email) = LOWER($1)
+       AND LOWER(hospital_name) = LOWER($2)
+       AND role = $3
+     LIMIT 1`,
+    [email, hospitalName, role]
   );
 
   return rows[0] || null;
@@ -88,7 +89,7 @@ async function deactivateUser(id, hospitalId) {
 
 module.exports = {
   createUser,
-  findByEmail,
+  findByLogin,
   findByIdForHospital,
   listByHospital,
   countByHospital,
