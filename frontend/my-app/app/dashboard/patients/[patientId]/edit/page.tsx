@@ -6,6 +6,7 @@ import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import PatientEditForm from "@/components/forms/PatientEditForm";
 import PatientLinkForm from "@/components/forms/PatientLinkForm";
+import { requirePermission } from "@/lib/auth/require";
 import { getPatient } from "@/lib/server-api";
 
 export const metadata: Metadata = {
@@ -17,6 +18,8 @@ export default async function EditPatientPage({
 }: {
   params: Promise<{ patientId: string }>;
 }) {
+  await requirePermission("patient:write");
+
   const { patientId } = await params;
   const detail = await getPatient(patientId);
 

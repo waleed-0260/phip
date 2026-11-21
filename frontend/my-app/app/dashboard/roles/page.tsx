@@ -1,27 +1,18 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import ButtonLink from "@/components/ButtonLink";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StaffRoleRow from "@/components/roles/StaffRoleRow";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime, formatRole } from "@/lib/format";
-import { getRoles, getSession, getStaffUsers } from "@/lib/server-api";
+import { getRoles, getStaffUsers } from "@/lib/server-api";
 
 export const metadata: Metadata = {
   title: "Assign roles",
 };
 
 export default async function AssignRolesPage() {
-  const session = await getSession();
-
-  if (!session) {
-    redirect("/api/auth/clear");
-  }
-
-  if (session.role !== "admin") {
-    redirect("/dashboard/profile");
-  }
-
+  const session = await requirePermission("roles:manage");
   const [roles, users] = await Promise.all([getRoles(), getStaffUsers()]);
 
   return (

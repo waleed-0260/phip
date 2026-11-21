@@ -7,6 +7,7 @@ import Card from "@/components/dashboard/Card";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getPatientDetail } from "@/lib/server-api";
 
@@ -19,6 +20,8 @@ export default async function PatientPage({
 }: {
   params: Promise<{ patientId: string }>;
 }) {
+  await requirePermission("patient:read");
+
   const { patientId } = await params;
   const detail = await getPatientDetail(patientId);
 

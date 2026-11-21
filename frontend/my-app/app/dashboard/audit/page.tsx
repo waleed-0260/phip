@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime } from "@/lib/format";
 import {
   nonnegativeInt,
@@ -33,6 +34,8 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await requirePermission("audit:read");
+
   const params = await searchParams;
   const limit = positiveInt(single(params.limit), 50);
   const offset = nonnegativeInt(single(params.offset));

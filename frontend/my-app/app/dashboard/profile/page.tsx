@@ -5,6 +5,7 @@ import Card from "@/components/dashboard/Card";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import ProfileForm from "@/components/forms/ProfileForm";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDate } from "@/lib/format";
 import { getProfile } from "@/lib/server-api";
 
@@ -13,6 +14,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfilePage() {
+  await requirePermission("hospital:manage");
+
   const hospital = await getProfile();
 
   return (

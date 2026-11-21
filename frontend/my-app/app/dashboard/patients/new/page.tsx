@@ -4,12 +4,15 @@ import { ArrowLeft } from "lucide-react";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import PatientRegisterForm from "@/components/forms/PatientRegisterForm";
+import { requirePermission } from "@/lib/auth/require";
 
 export const metadata: Metadata = {
   title: "Register patient",
 };
 
-export default function RegisterPatientPage() {
+export default async function RegisterPatientPage() {
+  await requirePermission("patient:write");
+
   return (
     <div>
       <PageHeader

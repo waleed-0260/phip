@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import PrescriptionForm from "@/components/forms/PrescriptionForm";
+import { requirePermission } from "@/lib/auth/require";
 import { getPatient, getPatientRecords } from "@/lib/server-api";
 
 export const metadata: Metadata = {
@@ -16,6 +17,8 @@ export default async function NewPrescriptionPage({
 }: {
   params: Promise<{ patientId: string }>;
 }) {
+  await requirePermission("prescription:write");
+
   const { patientId } = await params;
   const detail = await getPatient(patientId);
 

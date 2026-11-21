@@ -10,6 +10,7 @@ import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import FormField, { inputClass } from "@/components/FormField";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime } from "@/lib/format";
 import { getRecord, getRecordDetails } from "@/lib/server-api";
 
@@ -32,6 +33,8 @@ export default async function RecordPage({
 }: {
   params: Promise<{ recordId: string }>;
 }) {
+  await requirePermission("record:read");
+
   const { recordId } = await params;
   const record = await getRecord(recordId);
 

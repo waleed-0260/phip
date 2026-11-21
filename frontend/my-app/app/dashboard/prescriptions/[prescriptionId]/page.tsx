@@ -7,6 +7,7 @@ import Card from "@/components/dashboard/Card";
 import DeletePrescriptionButton from "@/components/forms/DeletePrescriptionButton";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime } from "@/lib/format";
 import { getPrescription, getRecord } from "@/lib/server-api";
 
@@ -19,6 +20,8 @@ export default async function PrescriptionPage({
 }: {
   params: Promise<{ prescriptionId: string }>;
 }) {
+  await requirePermission("prescription:read");
+
   const { prescriptionId } = await params;
   const prescription = await getPrescription(prescriptionId);
 

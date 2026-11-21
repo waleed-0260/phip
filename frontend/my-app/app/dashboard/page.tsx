@@ -7,6 +7,7 @@ import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatCard from "@/components/dashboard/StatCard";
 import StatusBadge from "@/components/dashboard/StatusBadge";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getDashboard } from "@/lib/server-api";
 
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
+  await requirePermission("dashboard:view");
+
   const { stats, hospitalName, licenseNumber, ownerName, location, recentRecords, recentActivity } =
     await getDashboard();
 

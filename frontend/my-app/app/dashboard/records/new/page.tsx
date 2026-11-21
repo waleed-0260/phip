@@ -4,12 +4,15 @@ import { ArrowLeft } from "lucide-react";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import RecordForm from "@/components/forms/RecordForm";
+import { requirePermission } from "@/lib/auth/require";
 
 export const metadata: Metadata = {
   title: "New record",
 };
 
-export default function NewRecordPage() {
+export default async function NewRecordPage() {
+  await requirePermission("record:write");
+
   return (
     <div>
       <PageHeader

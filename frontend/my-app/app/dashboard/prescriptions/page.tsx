@@ -4,6 +4,7 @@ import ButtonLink, { buttonStyles } from "@/components/ButtonLink";
 import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import { inputClass } from "@/components/FormField";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDate } from "@/lib/format";
 import {
   nonnegativeInt,
@@ -23,6 +24,8 @@ export default async function PrescriptionsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await requirePermission("prescription:read");
+
   const params = await searchParams;
   const search = single(params.search);
   const limit = positiveInt(single(params.limit), 50);

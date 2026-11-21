@@ -5,6 +5,7 @@ import Card from "@/components/dashboard/Card";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
 import { inputClass } from "@/components/FormField";
+import { requirePermission } from "@/lib/auth/require";
 import { formatDate } from "@/lib/format";
 import {
   nonnegativeInt,
@@ -24,6 +25,8 @@ export default async function RecordsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  await requirePermission("record:read");
+
   const params = await searchParams;
   const status = single(params.status);
   const limit = positiveInt(single(params.limit), 50);
