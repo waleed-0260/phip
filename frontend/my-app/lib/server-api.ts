@@ -4,6 +4,8 @@ import type { Hospital } from "@/lib/api";
 import { ApiError } from "@/lib/api";
 import { backendFetch } from "@/lib/backend";
 import { readToken } from "@/lib/auth-cookie";
+import { requirePermission } from "@/lib/auth/require";
+import { can } from "@/lib/permissions";
 import type {
   ApiAuditRow,
   ApiLink,
@@ -223,7 +225,7 @@ function mapAudit(row: ApiAuditRow): AuditLog {
 }
 
 export async function getDashboard(): Promise<DashboardData> {
-  const session = await requireSession();
+  const session = await requirePermission("dashboard:view");
   const data = await apiGet<{
     hospital: Hospital;
     stats: DashboardData["stats"];
@@ -245,7 +247,7 @@ export async function getDashboard(): Promise<DashboardData> {
 }
 
 export async function getProfile(): Promise<Hospital> {
-  const session = await requireSession();
+  const session = await requirePermission("hospital:manage");
   const data = await apiGet<{ hospital: Hospital }>(
     hospitalPath(session, "/profile"),
   );
@@ -257,7 +259,7 @@ export async function getPatients(filters: ListFilters = {}): Promise<{
   total: number;
   pagination: Pagination;
 }> {
-  const session = await requireSession();
+  const session = await requirePermission("patient:read");
   const data = await apiGet<{
     patients: ApiPatientRow[];
     total: number;
@@ -277,7 +279,7 @@ export async function getPatient(patientId: string): Promise<{
   patient: Patient;
   counts: { records: number; prescriptions: number };
 } | null> {
-  const session = await requireSession();
+  const session = await requirePermission("patient:read");
   const detail = await apiGetOrNull<ApiPatientDetail>(
     hospitalPath(session, `/patients/${encodeURIComponent(patientId)}`),
   );
@@ -288,7 +290,7 @@ export async function getPatient(patientId: string): Promise<{
 
   return {
     patient: mapPatient(detail.patient, detail.link, session.hospital.id),
-    counts: detail.counts,
+    counts: detail.counts ?? { records: 0, prescriptions: 0 },
   };
 }
 
@@ -298,7 +300,7 @@ export async function getPatientDetail(patientId: string): Promise<{
   records: MedicalRecord[];
   prescriptions: Prescription[];
 } | null> {
-  const session = await requireSession();
+  const session = await requirePermission("patient:read");
   const detail = await getPatient(patientId);
   if (!detail) {
     return null;
@@ -306,10 +308,14 @@ export async function getPatientDetail(patientId: string): Promise<{
 
   const base = hospitalPath(session, `/patients/${encodeURIComponent(patientId)}`);
   const [records, prescriptions] = await Promise.all([
-    apiGet<{ records: ApiRecordRow[] }>(`${base}/records${queryString({ limit: 100 })}`),
-    apiGet<{ prescriptions: ApiPrescriptionRow[] }>(
-      `${base}/prescriptions${queryString({ limit: 100 })}`,
-    ),
+    can(session.role, "record:read")
+      ? apiGet<{ records: ApiRecordRow[] }>(`${base}/records${queryString({ limit: 100 })}`)
+      : Promise.resolve({ records: [] as ApiRecordRow[] }),
+    can(session.role, "prescription:read")
+      ? apiGet<{ prescriptions: ApiPrescriptionRow[] }>(
+          `${base}/prescriptions${queryString({ limit: 100 })}`,
+        )
+      : Promise.resolve({ prescriptions: [] as ApiPrescriptionRow[] }),
   ]);
 
   return {
@@ -322,7 +328,7 @@ export async function getPatientDetail(patientId: string): Promise<{
 export async function getPatientRecords(
   patientId: string,
 ): Promise<MedicalRecord[]> {
-  const session = await requireSession();
+  const session = await requirePermission("record:read");
   const data = await apiGet<{ records: ApiRecordRow[] }>(
     hospitalPath(
       session,
@@ -336,7 +342,7 @@ export async function getRecords(filters: ListFilters = {}): Promise<{
   records: RecordListItem[];
   pagination: Pagination;
 }> {
-  const session = await requireSession();
+  const session = await requirePermission("record:read");
   const data = await apiGet<{
     records: ApiRecordRow[];
     pagination: Pagination;
@@ -349,7 +355,7 @@ export async function getRecords(filters: ListFilters = {}): Promise<{
 }
 
 export async function getRecord(recordId: string): Promise<MedicalRecord | null> {
-  const session = await requireSession();
+  const session = await requirePermission("record:read");
   const data = await apiGetOrNull<{ record: ApiRecordRow }>(
     hospitalPath(session, `/records/${encodeURIComponent(recordId)}`),
   );
@@ -360,7 +366,7 @@ export async function getRecordDetails(
   patientId: string,
   recordId: string,
 ): Promise<MedicalRecord | null> {
-  const session = await requireSession();
+  const session = await requirePermission("record:read");
   const data = await apiGetOrNull<{ record: ApiRecordRow }>(
     hospitalPath(
       session,
@@ -375,7 +381,7 @@ export async function getPrescriptions(filters: ListFilters = {}): Promise<{
   total: number;
   pagination: Pagination;
 }> {
-  const session = await requireSession();
+  const session = await requirePermission("prescription:read");
   const data = await apiGet<{
     prescriptions: ApiPrescriptionRow[];
     total: number;
@@ -392,7 +398,7 @@ export async function getPrescriptions(filters: ListFilters = {}): Promise<{
 export async function getPrescription(
   prescriptionId: string,
 ): Promise<Prescription | null> {
-  const session = await requireSession();
+  const session = await requirePermission("prescription:read");
   const data = await apiGetOrNull<{ prescription: ApiPrescriptionRow }>(
     hospitalPath(session, `/prescriptions/${encodeURIComponent(prescriptionId)}`),
   );
@@ -403,7 +409,7 @@ export async function getAudit(filters: ListFilters = {}): Promise<{
   logs: AuditLog[];
   pagination: Pagination;
 }> {
-  const session = await requireSession();
+  const session = await requirePermission("audit:read");
   const data = await apiGet<{
     logs: ApiAuditRow[];
     pagination: Pagination;
@@ -416,13 +422,13 @@ export async function getAudit(filters: ListFilters = {}): Promise<{
 }
 
 export async function getRoles(): Promise<Role[]> {
-  const session = await requireSession();
+  const session = await requirePermission("roles:manage");
   const data = await apiGet<{ roles: Role[] }>(hospitalPath(session, "/roles"));
   return data.roles ?? [];
 }
 
 export async function getStaffUsers(): Promise<StaffUser[]> {
-  const session = await requireSession();
+  const session = await requirePermission("roles:manage");
   const data = await apiGet<{ users: StaffUser[] }>(hospitalPath(session, "/users"));
   return data.users ?? [];
 }

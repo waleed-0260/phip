@@ -1,25 +1,10 @@
-const { ROLES } = require('../constants/roles');
 const hospitalUserModel = require('../models/hospitalUserModel');
-
-function requireRole(...allowedRoles) {
-  return (req, res, next) => {
-    if (!req.role) {
-      return res.status(403).json({ message: 'Forbidden: staff role required' });
-    }
-
-    if (req.role === ROLES.ADMIN || allowedRoles.includes(req.role)) {
-      return next();
-    }
-
-    return res.status(403).json({ message: 'Forbidden: insufficient role' });
-  };
-}
-
-const requireAdmin = requireRole(ROLES.ADMIN);
+const { can } = require('../constants/permissions');
+const { recordDenial } = require('./requirePermission');
 
 async function requireAdminOrBootstrap(req, res, next) {
   try {
-    if (req.role === ROLES.ADMIN) {
+    if (can(req.role, 'roles:manage')) {
       return next();
     }
 
@@ -30,10 +15,11 @@ async function requireAdminOrBootstrap(req, res, next) {
       }
     }
 
-    return res.status(403).json({ message: 'Forbidden: admin role required' });
+    await recordDenial(req, 'roles:manage');
+    return res.status(403).json({ message: 'Forbidden: roles:manage required' });
   } catch (err) {
     return next(err);
   }
 }
 
-module.exports = { requireRole, requireAdmin, requireAdminOrBootstrap };
+module.exports = { requireAdminOrBootstrap };

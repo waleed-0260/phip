@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const { ROLES } = require('../constants/roles');
+const { can } = require('../constants/permissions');
 const patientModel = require('../models/patientModel');
 const patientRecordModel = require('../models/patientRecordModel');
 const auditModel = require('../models/auditModel');
@@ -200,8 +200,10 @@ async function getPatient(req, res, next) {
       link: linked.link,
     };
 
-    if (req.role !== ROLES.DATA_ENTRY) {
+    if (can(req.role, 'record:read')) {
       payload.counts = await patientModel.getPatientCounts(req.hospital.id, patientId);
+    } else {
+      payload.counts = { records: 0, prescriptions: 0 };
     }
 
     return res.status(200).json(payload);
