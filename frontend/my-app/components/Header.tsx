@@ -110,6 +110,12 @@ export default function Header() {
                 Register
               </ButtonLink>
               <ButtonLink
+                href="/staff-login"
+                variant="outline"
+              >
+                Staff login
+              </ButtonLink>
+              <ButtonLink
                 href="/login"
                 variant="outline"
               >

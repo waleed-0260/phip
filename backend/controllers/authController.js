@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const hospitalModel = require('../models/hospitalModel');
+const hospitalUserModel = require('../models/hospitalUserModel');
 const { signToken } = require('../utils/token');
 
 const SALT_ROUNDS = 12;
@@ -56,8 +57,44 @@ async function login(req, res, next) {
   }
 }
 
-async function me(req, res) {
-  return res.status(200).json({ hospital: req.hospital });
+async function staffLogin(req, res, next) {
+  try {
+    const { email, password } = req.body;
+
+    const staff = await hospitalUserModel.findByEmail(email, true);
+    if (!staff) {
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    const isMatch = await bcrypt.compare(password, staff.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    const hospital = await hospitalModel.findById(staff.hospital_id);
+    if (!hospital) {
+      return res.status(401).json({ message: 'Invalid email or password' });
+    }
+
+    delete staff.password_hash;
+
+    return res.status(200).json({
+      token: signToken(hospital, staff),
+      hospital,
+      staff,
+      role: staff.role,
+    });
+  } catch (err) {
+    return next(err);
+  }
 }
 
-module.exports = { register, login, me };
+async function me(req, res) {
+  return res.status(200).json({
+    hospital: req.hospital,
+    staff: req.staff || null,
+    role: req.role || null,
+  });
+}
+
+module.exports = { register, login, staffLogin, me };

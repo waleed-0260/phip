@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const hospitalModel = require('../models/hospitalModel');
+const hospitalUserModel = require('../models/hospitalUserModel');
+const { ROLES } = require('../constants/roles');
 
 async function protect(req, res, next) {
   try {
@@ -18,6 +20,19 @@ async function protect(req, res, next) {
     }
 
     req.hospital = hospital;
+
+    if (decoded.staffId) {
+      const staff = await hospitalUserModel.findByIdForHospital(decoded.staffId, hospital.id);
+      if (!staff) {
+        return res.status(401).json({ message: 'Not authorized, staff account inactive or not found' });
+      }
+      req.staff = staff;
+      req.role = staff.role;
+    } else {
+      req.staff = null;
+      req.role = ROLES.ADMIN;
+    }
+
     next();
   } catch (err) {
     return res.status(401).json({ message: 'Not authorized, invalid or expired token' });

@@ -20,5 +20,22 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 
+export const staffLoginSchema = z.object({
+  email: z.string().trim().min(1, "Email is required").email("Enter a valid email"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const createStaffSchema = z.object({
+  name: required("Full name"),
+  email: z.string().trim().min(1, "Email is required").email("Enter a valid email"),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(128, "Password must be at most 128 characters"),
+  role: z.enum(["admin", "doctor", "data_entry"]),
+});
+
 export type RegisterValues = z.infer<typeof registerSchema>;
 export type LoginValues = z.infer<typeof loginSchema>;
+export type StaffLoginValues = z.infer<typeof staffLoginSchema>;
+export type CreateStaffValues = z.infer<typeof createStaffSchema>;

@@ -59,3 +59,23 @@ CREATE TABLE IF NOT EXISTS hospital_patients (
 );
 
 CREATE INDEX IF NOT EXISTS idx_hospital_patients_patient ON hospital_patients (patient_id);
+
+-- ===== Hospital staff accounts (roles) =====
+CREATE TABLE IF NOT EXISTS hospital_users (
+  id            SERIAL PRIMARY KEY,
+  hospital_id   INTEGER NOT NULL REFERENCES hospitals(id) ON DELETE CASCADE,
+  name          VARCHAR(255) NOT NULL,
+  email         VARCHAR(255) NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          VARCHAR(30) NOT NULL
+                CHECK (role IN ('admin','data_entry','doctor','nurse','lab_technician','pharmacist')),
+  status        VARCHAR(20) NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active','inactive')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (id, hospital_id)          -- later lets other tables prove "this user belongs to this hospital"
+);
+
+-- one email = one account in the whole platform (login needs only email + password)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_hospital_users_email ON hospital_users (lower(email));
+CREATE INDEX IF NOT EXISTS idx_hospital_users_hospital ON hospital_users (hospital_id, role);

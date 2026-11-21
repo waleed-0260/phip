@@ -2,6 +2,19 @@ export type RelationType = "registered" | "treating" | "referred" | "emergency";
 export type PatientStatus = "active" | "discharged" | "revoked";
 export type RecordStatus = "active" | "pending" | "archived";
 export type NationalIdType = "CNIC" | "B_FORM" | "PASSPORT" | "";
+export type Role = "admin" | "doctor" | "data_entry";
+export type StaffStatus = "active" | "inactive";
+
+export type StaffUser = {
+  id: number;
+  hospital_id: number;
+  name: string;
+  email: string;
+  role: Role;
+  status: StaffStatus;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Patient = {
   id: string;

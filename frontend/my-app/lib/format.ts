@@ -1,3 +1,5 @@
+import type { Role } from "@/lib/types";
+
 const MONTHS = [
   "Jan",
   "Feb",
@@ -40,4 +42,11 @@ export function formatDateTime(value: string | null | undefined): string {
   const minutes = String(date.getUTCMinutes()).padStart(2, "0");
 
   return `${formatDate(value)}, ${hours}:${minutes} UTC`;
+}
+
+export function formatRole(role: Role): string {
+  if (role === "data_entry") {
+    return "Data entry";
+  }
+  return role.charAt(0).toUpperCase() + role.slice(1);
 }

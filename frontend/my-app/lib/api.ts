@@ -1,4 +1,5 @@
 import { getAuth } from "@/lib/auth";
+import type { Role, StaffUser } from "@/lib/types";
 
 export type Hospital = {
   id: number;
@@ -14,6 +15,8 @@ export type Hospital = {
 
 export type AuthResponse = {
   hospital: Hospital;
+  staff?: StaffUser | null;
+  role?: Role | null;
 };
 
 export type RegisterInput = {
@@ -29,6 +32,18 @@ export type RegisterInput = {
 export type LoginInput = {
   licenseNumber: string;
   password: string;
+};
+
+export type StaffLoginInput = {
+  email: string;
+  password: string;
+};
+
+export type CreateStaffInput = {
+  name: string;
+  email: string;
+  password: string;
+  role: Role;
 };
 
 export type ProfileInput = {
@@ -141,14 +156,21 @@ export function login(input: LoginInput): Promise<AuthResponse> {
   });
 }
 
+export function staffLogin(input: StaffLoginInput): Promise<AuthResponse> {
+  return request<AuthResponse>("/api/auth/staff/login", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
 export function logout(): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>("/api/auth/logout", {
     method: "POST",
   });
 }
 
-export function getMe(): Promise<{ hospital: Hospital }> {
-  return request<{ hospital: Hospital }>("/api/auth/me");
+export function getMe(): Promise<AuthResponse> {
+  return request<AuthResponse>("/api/auth/me");
 }
 
 function hospitalPath(suffix: string): string {
@@ -157,6 +179,39 @@ function hospitalPath(suffix: string): string {
     throw new ApiError("No hospital session found. Please log in again.", 401);
   }
   return `/api/backend/hospitals/${hospital.id}${suffix}`;
+}
+
+export function getRoles(): Promise<{ roles: Role[] }> {
+  return request<{ roles: Role[] }>(hospitalPath("/roles"));
+}
+
+export function getStaffUsers(): Promise<{ users: StaffUser[] }> {
+  return request<{ users: StaffUser[] }>(hospitalPath("/users"));
+}
+
+export function createStaffUser(
+  input: CreateStaffInput,
+): Promise<{ staff: StaffUser }> {
+  return request<{ staff: StaffUser }>(hospitalPath("/users"), {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateStaffRole(
+  userId: number,
+  role: Role,
+): Promise<{ staff: StaffUser }> {
+  return request<{ staff: StaffUser }>(hospitalPath(`/users/${userId}/role`), {
+    method: "PATCH",
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function deleteStaffUser(userId: number): Promise<{ staff: StaffUser }> {
+  return request<{ staff: StaffUser }>(hospitalPath(`/users/${userId}`), {
+    method: "DELETE",
+  });
 }
 
 export function updateProfile(

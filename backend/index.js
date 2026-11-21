@@ -5,6 +5,7 @@ const cors = require('cors');
 
 const authRoutes = require('./routes/authRoutes');
 const hospitalRoutes = require('./routes/hospitalRoutes');
+const hospitalUserRoutes = require('./routes/hospitalUserRoutes');
 const patientRoutes = require('./routes/patientRoutes');
 const prescriptionRoutes = require('./routes/prescriptionRoutes');
 
@@ -20,6 +21,7 @@ app.get('/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/hospitals/:hospitalId', hospitalRoutes);
+app.use('/api/hospitals/:hospitalId', hospitalUserRoutes);
 app.use('/api/hospitals/:hospitalId', patientRoutes);
 app.use('/api/hospitals/:hospitalId', prescriptionRoutes);
 

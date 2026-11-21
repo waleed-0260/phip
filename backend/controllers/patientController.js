@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { ROLES } = require('../constants/roles');
 const patientModel = require('../models/patientModel');
 const patientRecordModel = require('../models/patientRecordModel');
 const auditModel = require('../models/auditModel');
@@ -194,13 +195,16 @@ async function getPatient(req, res, next) {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
-    const counts = await patientModel.getPatientCounts(req.hospital.id, patientId);
-
-    return res.status(200).json({
+    const payload = {
       patient: publicPatient(linked.patient, req.hospital.id),
       link: linked.link,
-      counts,
-    });
+    };
+
+    if (req.role !== ROLES.DATA_ENTRY) {
+      payload.counts = await patientModel.getPatientCounts(req.hospital.id, patientId);
+    }
+
+    return res.status(200).json(payload);
   } catch (err) {
     next(err);
   }

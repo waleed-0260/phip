@@ -231,6 +231,21 @@ function validatePrescriptionItems(value) {
   });
 }
 
+function validateEmail(value) {
+  const email = cleanString(value).toLowerCase();
+  if (email.length < 5 || email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new ValidationError('email must be a valid email address');
+  }
+  return email;
+}
+
+function validatePassword(value) {
+  if (typeof value !== 'string' || value.length < 8 || value.length > 128) {
+    throw new ValidationError('password must be between 8 and 128 characters');
+  }
+  return value;
+}
+
 function escapeLike(value) {
   return value.replace(/[\\%_]/g, '\\$&');
 }
@@ -259,5 +274,7 @@ module.exports = {
   validateDetails,
   validateRecordStatus,
   validatePrescriptionItems,
+  validateEmail,
+  validatePassword,
   escapeLike,
 };

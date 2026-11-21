@@ -1,4 +1,5 @@
 import type { AuthResponse, Hospital } from "./api";
+import type { Role, StaffUser } from "./types";
 
 const HOSPITAL_KEY = "phip_hospital";
 
@@ -6,6 +7,8 @@ export const AUTH_EVENT = "phip-auth";
 
 export type StoredAuth = {
   hospital: Hospital;
+  staff?: StaffUser | null;
+  role?: Role | null;
 };
 
 export function saveAuth(auth: AuthResponse): void {
@@ -13,7 +16,14 @@ export function saveAuth(auth: AuthResponse): void {
     return;
   }
 
-  window.localStorage.setItem(HOSPITAL_KEY, JSON.stringify(auth.hospital));
+  window.localStorage.setItem(
+    HOSPITAL_KEY,
+    JSON.stringify({
+      hospital: auth.hospital,
+      staff: auth.staff ?? null,
+      role: auth.role ?? null,
+    }),
+  );
   window.dispatchEvent(new Event(AUTH_EVENT));
 }
 
@@ -29,7 +39,18 @@ export function getAuth(): StoredAuth | null {
   }
 
   try {
-    return { hospital: JSON.parse(hospital) as Hospital };
+    const parsed = JSON.parse(hospital) as Partial<StoredAuth> & Partial<Hospital>;
+    const storedHospital = parsed.hospital ?? (parsed as Hospital);
+
+    if (!storedHospital.id) {
+      return null;
+    }
+
+    return {
+      hospital: storedHospital as Hospital,
+      staff: parsed.staff ?? null,
+      role: parsed.role ?? null,
+    };
   } catch {
     return null;
   }
@@ -42,4 +63,8 @@ export function clearAuth(): void {
 
   window.localStorage.removeItem(HOSPITAL_KEY);
   window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export function postLoginPath(auth: AuthResponse): string {
+  return auth.role ? "/dashboard" : "/setup";
 }

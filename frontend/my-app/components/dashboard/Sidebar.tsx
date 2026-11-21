@@ -9,28 +9,49 @@ import {
   LayoutDashboard,
   LogOut,
   ScrollText,
+  ShieldCheck,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import Logo from "@/components/Logo";
 import { logout } from "@/lib/api";
 import { clearAuth } from "@/lib/auth";
+import type { Role } from "@/lib/types";
 
-const NAV = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  adminOnly?: boolean;
+};
+
+const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/patients", label: "Patients", icon: Users },
   { href: "/dashboard/records", label: "Records", icon: FileText },
   { href: "/dashboard/prescriptions", label: "Prescriptions", icon: ClipboardList },
   { href: "/dashboard/audit", label: "Audit log", icon: ScrollText },
+  {
+    href: "/dashboard/roles",
+    label: "Assign roles",
+    icon: ShieldCheck,
+    adminOnly: true,
+  },
   { href: "/dashboard/profile", label: "Hospital profile", icon: Building2 },
-] as const;
+];
 
 export default function Sidebar({
   hospitalName,
+  role,
+  staffName,
 }: {
   hospitalName: string;
+  role: Role | null;
+  staffName?: string | null;
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const visibleNav = NAV.filter((item) => !item.adminOnly || role === "admin");
 
   const handleLogout = async () => {
     try {
@@ -49,6 +70,11 @@ export default function Sidebar({
         <div className="mt-4 rounded-md bg-white/10 p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-mint">Workspace</p>
           <p className="mt-1 truncate text-sm font-semibold">{hospitalName}</p>
+          {staffName ? (
+            <p className="mt-1 truncate text-xs leading-5 text-mint">
+              {staffName} · {role?.replace("_", " ") ?? "staff"}
+            </p>
+          ) : null}
           <p className="mt-1 text-xs leading-5 text-mint">
             Demo data - sample patient records
           </p>
@@ -59,7 +85,7 @@ export default function Sidebar({
         aria-label="Dashboard"
         className="flex gap-1 overflow-x-auto px-2 pb-3 lg:flex-col lg:overflow-visible lg:px-3 lg:pb-4"
       >
-        {NAV.map((item) => {
+        {visibleNav.map((item) => {
           const Icon = item.icon;
           const isActive =
             item.href === "/dashboard"

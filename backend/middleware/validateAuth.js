@@ -34,4 +34,14 @@ function validateLogin(req, res, next) {
   next();
 }
 
-module.exports = { validateRegister, validateLogin };
+function validateStaffLogin(req, res, next) {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ message: 'email and password are required' });
+  }
+
+  next();
+}
+
+module.exports = { validateRegister, validateLogin, validateStaffLogin };

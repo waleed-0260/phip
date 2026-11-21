@@ -19,9 +19,16 @@ import type {
   Prescription,
   RecordListItem,
   RecordSummary,
+  Role,
+  StaffUser,
 } from "@/lib/types";
 
-type Session = { token: string; hospital: Hospital };
+type Session = {
+  token: string;
+  hospital: Hospital;
+  staff: StaffUser | null;
+  role: Role | null;
+};
 
 type ListFilters = {
   search?: string;
@@ -49,12 +56,21 @@ export const getSession = cache(async (): Promise<Session | null> => {
     return null;
   }
 
-  const data = (await response.json()) as { hospital?: Hospital };
+  const data = (await response.json()) as {
+    hospital?: Hospital;
+    staff?: StaffUser | null;
+    role?: Role | null;
+  };
   if (!data.hospital) {
     return null;
   }
 
-  return { token, hospital: data.hospital };
+  return {
+    token,
+    hospital: data.hospital,
+    staff: data.staff ?? null,
+    role: data.role ?? null,
+  };
 });
 
 async function requireSession(): Promise<Session> {
@@ -397,4 +413,16 @@ export async function getAudit(filters: ListFilters = {}): Promise<{
     logs: (data.logs ?? []).map(mapAudit),
     pagination: data.pagination,
   };
+}
+
+export async function getRoles(): Promise<Role[]> {
+  const session = await requireSession();
+  const data = await apiGet<{ roles: Role[] }>(hospitalPath(session, "/roles"));
+  return data.roles ?? [];
+}
+
+export async function getStaffUsers(): Promise<StaffUser[]> {
+  const session = await requireSession();
+  const data = await apiGet<{ users: StaffUser[] }>(hospitalPath(session, "/users"));
+  return data.users ?? [];
 }

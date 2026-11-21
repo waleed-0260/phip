@@ -14,17 +14,25 @@ export default function LoginPage() {
       panelTitle="Your health record. Protected."
       formTitle="Login"
       formDescription="Access your hospital account to view and sync patient records."
-      footer={
-        <>
-          New here?{" "}
-          <Link
-            href="/register"
-            className="font-semibold text-green underline underline-offset-4 transition-colors duration-200 ease-out hover:text-green-70"
-          >
-            Register
-          </Link>
-        </>
-      }
+        footer={
+          <>
+            New here?{" "}
+            <Link
+              href="/register"
+              className="font-semibold text-green underline underline-offset-4 transition-colors duration-200 ease-out hover:text-green-70"
+            >
+              Register
+            </Link>
+            <span className="mx-2 text-green-70">|</span>
+            Staff member?{" "}
+            <Link
+              href="/staff-login"
+              className="font-semibold text-green underline underline-offset-4 transition-colors duration-200 ease-out hover:text-green-70"
+            >
+              Staff login
+            </Link>
+          </>
+        }
     >
       <LoginForm />
     </AuthLayout>
