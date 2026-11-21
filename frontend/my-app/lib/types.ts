@@ -1,8 +1,10 @@
 export type RelationType = "registered" | "treating" | "referred" | "emergency";
 export type PatientStatus = "active" | "discharged" | "revoked";
 export type RecordStatus = "active" | "pending" | "archived";
+import type { Role } from "@/lib/permissions";
+
 export type NationalIdType = "CNIC" | "B_FORM" | "PASSPORT" | "";
-export type Role = "admin" | "doctor" | "data_entry";
+export type { Role } from "@/lib/permissions";
 export type StaffStatus = "active" | "inactive";
 
 export type StaffUser = {
