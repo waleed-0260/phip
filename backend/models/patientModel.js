@@ -170,19 +170,27 @@ function buildListConditions(hospitalId, { search, status }) {
   return { conditions, values };
 }
 
-async function listLinkedPatients(hospitalId, { search, status, limit, offset } = {}) {
+async function listLinkedPatients(
+  hospitalId,
+  { search, status, limit = 50, offset = 0, orderBy = 'visits' } = {}
+) {
   const { conditions, values } = buildListConditions(hospitalId, { search, status });
 
   values.push(limit, offset);
 
+  const order =
+    orderBy === 'created'
+      ? 'p.created_at DESC, p.id DESC'
+      : 'hp.last_visit_at DESC NULLS LAST, hp.first_visit_at DESC';
+
   const { rows } = await pool.query(
     `SELECT
-       p.id, p.phip_id, p.full_name, p.date_of_birth, p.gender,
+       p.id, p.phip_id, p.full_name, p.date_of_birth, p.gender, p.created_at,
        hp.local_mrn, hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at
      FROM hospital_patients hp
      JOIN patients p ON p.id = hp.patient_id
      WHERE ${conditions.join(' AND ')}
-     ORDER BY hp.last_visit_at DESC NULLS LAST, hp.first_visit_at DESC
+     ORDER BY ${order}
      LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values
   );

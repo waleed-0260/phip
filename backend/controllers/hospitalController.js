@@ -43,14 +43,21 @@ async function getDashboard(req, res, next) {
   try {
     const hospitalId = req.hospital.id;
 
-    const [recordStats, totalPatients, totalPrescriptions, recentRecords, recentActivity] =
-      await Promise.all([
-        recordModel.getStats(hospitalId),
-        patientModel.countLinkedPatients(hospitalId),
-        prescriptionModel.countByHospital(hospitalId),
-        recordModel.listByHospital(hospitalId, { limit: 5 }),
-        auditModel.listByHospital(hospitalId, { limit: 5 }),
-      ]);
+    const [
+      recordStats,
+      totalPatients,
+      totalPrescriptions,
+      recentRecords,
+      recentPatients,
+      recentActivity,
+    ] = await Promise.all([
+      recordModel.getStats(hospitalId),
+      patientModel.countLinkedPatients(hospitalId),
+      prescriptionModel.countByHospital(hospitalId),
+      recordModel.listByHospital(hospitalId, { limit: 5 }),
+      patientModel.listLinkedPatients(hospitalId, { limit: 5, orderBy: 'created' }),
+      auditModel.listByHospital(hospitalId, { limit: 5 }),
+    ]);
 
     return res.status(200).json({
       hospital: req.hospital,
