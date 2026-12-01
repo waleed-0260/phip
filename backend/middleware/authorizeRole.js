@@ -22,4 +22,20 @@ async function requireAdminOrBootstrap(req, res, next) {
   }
 }
 
-module.exports = { requireAdminOrBootstrap };
+function authorize(...roles) {
+  const allowed = roles.filter(Boolean);
+
+  return async (req, res, next) => {
+    if (req.staff && allowed.includes(req.role)) {
+      return next();
+    }
+
+    await recordDenial(req, `role:${allowed.join('|')}`);
+    return res.status(403).json({
+      message: 'Forbidden: insufficient role',
+      role: req.role ?? null,
+    });
+  };
+}
+
+module.exports = { requireAdminOrBootstrap, authorize };

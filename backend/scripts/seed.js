@@ -534,8 +534,8 @@ function creatorLicenseForPatient(patientKey) {
 async function upsertHospital(client, hospital, passwordHash) {
   const { rows } = await client.query(
     `INSERT INTO hospitals
-       (name, city, province, district, owner_name, license_number, password_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+       (name, city, province, district, owner_name, license_number, password_hash, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'approved')
      ON CONFLICT (license_number) DO UPDATE SET
        name = EXCLUDED.name,
        city = EXCLUDED.city,
@@ -543,6 +543,7 @@ async function upsertHospital(client, hospital, passwordHash) {
        district = EXCLUDED.district,
        owner_name = EXCLUDED.owner_name,
        password_hash = EXCLUDED.password_hash,
+       status = 'approved',
        updated_at = NOW()
      RETURNING id`,
     [

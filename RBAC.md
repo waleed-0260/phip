@@ -271,10 +271,78 @@ and `timestamp`. Also fail-silent.
 **Backend**
 - `backend/constants/roles.js` — role names
 - `backend/constants/permissions.js` — permission names + matrix + `can`
-- `backend/middleware/auth.js` — `protect` (JWT → fresh role)
+- `backend/constants/hospitalStatus.js` — hospital approval states + error codes
+- `backend/middleware/auth.js` — `protect` (JWT → fresh role + hospital approval check)
 - `backend/middleware/authorizeHospital.js` — tenant scoping
 - `backend/middleware/requirePermission.js` — permission gate + denial audit
-- `backend/middleware/authorizeRole.js` — bootstrap-only staff creation
+- `backend/middleware/authorizeRole.js` — `requireAdminOrBootstrap` (first staff) + `authorize(...roles)`
 - `backend/routes/*.js` — per-route permission wiring
+- `backend/routes/adminRoutes.js`, `backend/controllers/adminHospitalController.js` — platform admin API
 - `backend/controllers/auditController.js`, `backend/routes/auditRoutes.js` — audit event API
 - `backend/models/auditModel.js` — `hospital_audit_logs` persistence
+- `backend/scripts/createAdmin.js` — seeds the first platform admin (`npm run db:create-admin`)
+
+---
+
+## 9. Hospital approval workflow (platform admin)
+
+Hospitals are gated by an approval status stored on `hospitals.status`:
+
+| Status | Meaning |
+|---|---|
+| `pending` | Set on registration. Cannot log in. |
+| `approved` | Can log in and use the app. |
+| `rejected` | Cannot log in; `rejection_reason` is shown to the owner. |
+
+### Registration and login
+
+- `POST /api/auth/register` always creates the hospital as `pending` and returns **no token**.
+  Any client-supplied `status` is ignored.
+- `POST /api/auth/login` (owner) and `POST /api/auth/staff/login` first verify the password, then
+  check status. Bad credentials still return a generic `401`, so status is never leaked to an
+  unauthenticated attacker.
+  - `pending` → `403 { code: "HOSPITAL_PENDING_APPROVAL" }`
+  - `rejected` → `403 { code: "HOSPITAL_REJECTED", rejectionReason }`
+- `protect` re-checks status on **every** request, so an admin can revoke access to an
+  already-logged-in hospital immediately (next request → 403).
+
+### Platform admin identity (important)
+
+The `admin` role on `hospital_users` is not a platform admin by itself. A **platform admin** is a
+staff-backed admin: `protect` must have loaded `req.staff` **and** `req.role === 'admin'`.
+
+Owner logins (no `staffId`) set `req.role = 'admin'` for bootstrap reasons; they have
+`req.staff === null` and are therefore **not** platform admins. This prevents any hospital owner
+from calling the admin API. `middleware/authorizeRole.js` `authorize(...roles)` enforces this:
+
+```js
+req.staff && allowed.includes(req.role)
+```
+
+The first platform admin is created by `npm run db:create-admin` (see `scripts/createAdmin.js`),
+which provisions an approved admin hospital and an admin `hospital_users` row from
+`ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`.
+
+### Admin endpoints
+
+All routes require `protect` + `authorize('admin')`:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/auth/admin/login` | Email + password login (rate limited) |
+| `GET` | `/api/admin/hospitals` | List/filter (`status`, `search`, `page`, `limit`) |
+| `GET` | `/api/admin/hospitals/:hospitalId` | Detail |
+| `PATCH` | `/api/admin/hospitals/:hospitalId/approve` | Approve (from `pending`/`rejected`) |
+| `PATCH` | `/api/admin/hospitals/:hospitalId/reject` | Reject with `{ reason }` (from `pending`/`approved`) |
+
+- Pagination: `offset = (page - 1) * limit`; response `{ hospitals, pagination: { total, page, limit, totalPages } }`.
+- Transitions are validated: approving an `approved` hospital (or rejecting a `rejected` one)
+  returns `409`; an invalid status filter returns `400`; reject requires a non-empty `reason`.
+- Every decision sets `reviewed_by` (the admin staff id) and `reviewed_at`, writes a
+  `hospital.approved` / `hospital.rejected` audit event, and clears `rejection_reason` on approve.
+
+### Admin app
+
+The `admin/` Next.js app talks to the API with `Authorization: Bearer <token>` (token kept in
+`localStorage`), unlike the patient/hospital frontend which wraps the token in an httpOnly cookie
+via its BFF. `FRONTEND_URL` and `ADMIN_URL` drive the backend CORS allow-list.

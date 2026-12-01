@@ -27,6 +27,20 @@ async function findByEmail(email) {
   return rows[0] || null;
 }
 
+async function findAdminByEmail(email) {
+  const { rows } = await pool.query(
+    `SELECT *
+     FROM hospital_users
+     WHERE LOWER(email) = LOWER($1)
+       AND role = 'admin'
+       AND status = 'active'
+     LIMIT 1`,
+    [email]
+  );
+
+  return rows[0] || null;
+}
+
 async function findByLogin({ email, hospitalName, role }) {
   const { rows } = await pool.query(
     `SELECT *
@@ -102,6 +116,7 @@ async function deactivateUser(id, hospitalId) {
 module.exports = {
   createUser,
   findByEmail,
+  findAdminByEmail,
   findByLogin,
   findByIdForHospital,
   listByHospital,

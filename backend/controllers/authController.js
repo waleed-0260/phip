@@ -9,7 +9,34 @@ const {
 const { validateEmail, validateRole } = require('../utils/validators');
 const { requestOtp, verifyOtp } = require('../utils/otpStore');
 const { sendOtpEmail } = require('../utils/sendOtpEmail');
+const { HOSPITAL_STATUS, HOSPITAL_STATUS_ERROR_CODES } = require('../constants/hospitalStatus');
 const SALT_ROUNDS = 12;
+
+function blockedHospitalResponse(hospital) {
+  if (hospital.status === HOSPITAL_STATUS.REJECTED) {
+    return {
+      status: 403,
+      body: {
+        code: HOSPITAL_STATUS_ERROR_CODES[HOSPITAL_STATUS.REJECTED],
+        message:
+          'Your hospital registration was rejected. Please contact the platform administrator.',
+        rejectionReason: hospital.rejection_reason || null,
+      },
+    };
+  }
+
+  if (hospital.status !== HOSPITAL_STATUS.APPROVED) {
+    return {
+      status: 403,
+      body: {
+        code: HOSPITAL_STATUS_ERROR_CODES[HOSPITAL_STATUS.PENDING],
+        message: 'Your hospital registration is awaiting admin approval.',
+      },
+    };
+  }
+
+  return null;
+}
 
 async function sendHospitalVerificationCode(req, res, next) {
   try {
@@ -110,7 +137,11 @@ async function register(req, res, next) {
       passwordHash,
     });
 
-    return res.status(201).json({ token: signToken(hospital), hospital });
+    return res.status(201).json({
+      message:
+        'Registration received. Your hospital account is awaiting admin approval before you can log in.',
+      hospital,
+    });
   } catch (err) {
     if (err.code === '23505') {
       return res.status(409).json({ message: 'A hospital with this license number already exists' });
@@ -134,6 +165,11 @@ async function login(req, res, next) {
     }
 
     delete hospital.password_hash;
+
+    const blocked = blockedHospitalResponse(hospital);
+    if (blocked) {
+      return res.status(blocked.status).json(blocked.body);
+    }
 
     return res.status(200).json({ token: signToken(hospital), hospital });
   } catch (err) {
@@ -187,6 +223,11 @@ async function staffLogin(req, res, next) {
       });
     }
 
+    const blocked = blockedHospitalResponse(hospital);
+    if (blocked) {
+      return res.status(blocked.status).json(blocked.body);
+    }
+
     // Remove password hash before sending response
     delete staff.password_hash;
 
@@ -198,6 +239,46 @@ async function staffLogin(req, res, next) {
       role: staff.role,
     });
 
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function adminLogin(req, res, next) {
+  try {
+    const email = validateEmail(req.body.email);
+    const password = String(req.body.password || '');
+    const invalidMessage = 'Invalid email or password';
+
+    const staff = await hospitalUserModel.findAdminByEmail(email);
+    if (!staff) {
+      return res.status(401).json({ message: invalidMessage });
+    }
+
+    const isMatch = await bcrypt.compare(password, staff.password_hash);
+    if (!isMatch) {
+      return res.status(401).json({ message: invalidMessage });
+    }
+
+    const hospital = await hospitalModel.findById(staff.hospital_id);
+    if (!hospital) {
+      return res.status(401).json({ message: invalidMessage });
+    }
+
+    const blocked = blockedHospitalResponse(hospital);
+    if (blocked) {
+      return res.status(blocked.status).json(blocked.body);
+    }
+
+    delete staff.password_hash;
+
+    return res.status(200).json({
+      message: 'Login successful',
+      token: signToken(hospital, staff),
+      hospital,
+      staff,
+      role: staff.role,
+    });
   } catch (err) {
     return next(err);
   }
@@ -215,6 +296,7 @@ module.exports = {
   register,
   login,
   staffLogin,
+  adminLogin,
   me,
   sendHospitalVerificationCode,
   verifyHospitalVerificationCode,

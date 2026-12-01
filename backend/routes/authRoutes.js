@@ -4,6 +4,7 @@ const {
   register,
   login,
   staffLogin,
+  adminLogin,
   me,
   sendHospitalVerificationCode,
   verifyHospitalVerificationCode,
@@ -14,6 +15,7 @@ const {
   validateHospitalVerifyCode,
   validateLogin,
   validateStaffLogin,
+  validateAdminLogin,
 } = require('../middleware/validateAuth');
 const { protect } = require('../middleware/auth');
 
@@ -29,6 +31,16 @@ const sendCodeLimiter = rateLimit({
 
 });
 
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+
+router.post('/admin/login', adminLoginLimiter, validateAdminLogin, adminLogin);
 router.post('/hospital/send-code', sendCodeLimiter, validateHospitalSendCode, sendHospitalVerificationCode);
 router.post('/hospital/verify-code', validateHospitalVerifyCode, verifyHospitalVerificationCode);
 router.post('/register', validateRegister, register);

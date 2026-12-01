@@ -4,6 +4,7 @@ const express = require('express');
 const cors = require('cors');
 
 const authRoutes = require('./routes/authRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 const auditRoutes = require('./routes/auditRoutes');
 const hospitalRoutes = require('./routes/hospitalRoutes');
 const hospitalUserRoutes = require('./routes/hospitalUserRoutes');
@@ -15,7 +16,22 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
-app.use(cors());
+
+const allowedOrigins = [process.env.FRONTEND_URL, process.env.ADMIN_URL]
+  .filter(Boolean)
+  .map((origin) => origin.replace(/\/$/, ''));
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 
 app.get('/health', (req, res) => {
@@ -23,6 +39,7 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/hospitals/:hospitalId', auditRoutes);
 app.use('/api/hospitals/:hospitalId', hospitalRoutes);
 app.use('/api/hospitals/:hospitalId', hospitalUserRoutes);

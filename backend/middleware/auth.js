@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const hospitalModel = require('../models/hospitalModel');
 const hospitalUserModel = require('../models/hospitalUserModel');
 const { ROLES } = require('../constants/roles');
+const { HOSPITAL_STATUS, HOSPITAL_STATUS_ERROR_CODES } = require('../constants/hospitalStatus');
 
 async function protect(req, res, next) {
   try {
@@ -17,6 +18,21 @@ async function protect(req, res, next) {
 
     if (!hospital) {
       return res.status(401).json({ message: 'Not authorized, hospital not found' });
+    }
+
+    if (hospital.status !== HOSPITAL_STATUS.APPROVED) {
+      if (hospital.status === HOSPITAL_STATUS.REJECTED) {
+        return res.status(403).json({
+          code: HOSPITAL_STATUS_ERROR_CODES[HOSPITAL_STATUS.REJECTED],
+          message: 'Hospital access has been revoked.',
+          rejectionReason: hospital.rejection_reason || null,
+        });
+      }
+
+      return res.status(403).json({
+        code: HOSPITAL_STATUS_ERROR_CODES[HOSPITAL_STATUS.PENDING],
+        message: 'Hospital registration is awaiting admin approval.',
+      });
     }
 
     req.hospital = hospital;
