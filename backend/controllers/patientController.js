@@ -32,6 +32,9 @@ function publicPatient(patient, hospitalId) {
     full_name: patient.full_name,
     date_of_birth: patient.date_of_birth,
     gender: patient.gender,
+    is_shared: Boolean(patient.is_shared ?? patient.isShared),
+    source_hospital_id: patient.source_hospital_id ?? patient.sourceHospitalId ?? null,
+    source_hospital_name: patient.source_hospital_name ?? patient.sourceHospitalName ?? null,
   };
 
   if (patient.created_by_hospital_id !== hospitalId) {
@@ -190,14 +193,19 @@ async function getPatient(req, res, next) {
       return undefined;
     }
 
-    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    const linked = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
     if (!linked) {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
+    const isShared = Boolean(linked.patient.is_shared);
     const payload = {
       patient: publicPatient(linked.patient, req.hospital.id),
       link: linked.link,
+      isShared,
+      readOnly: isShared,
+      sourceHospitalId: linked.patient.source_hospital_id,
+      sourceHospitalName: linked.patient.source_hospital_name,
     };
 
     if (can(req.role, 'record:read')) {
@@ -345,7 +353,12 @@ async function listPatientRecords(req, res, next) {
 
     const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
     if (!linked) {
-      return res.status(404).json({ message: 'Patient not found' });
+      const accessible = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
+      if (!accessible) {
+        return res.status(404).json({ message: 'Patient not found' });
+      }
+
+      return res.status(200).json({ records: [], total: 0 });
     }
 
     const recordType =

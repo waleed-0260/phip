@@ -9,6 +9,7 @@ const hospitalRoutes = require('./routes/hospitalRoutes');
 const hospitalUserRoutes = require('./routes/hospitalUserRoutes');
 const patientRoutes = require('./routes/patientRoutes');
 const prescriptionRoutes = require('./routes/prescriptionRoutes');
+const shareRequestRoutes = require('./routes/shareRequestRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -26,6 +27,7 @@ app.use('/api/hospitals/:hospitalId', hospitalRoutes);
 app.use('/api/hospitals/:hospitalId', hospitalUserRoutes);
 app.use('/api/hospitals/:hospitalId', patientRoutes);
 app.use('/api/hospitals/:hospitalId', prescriptionRoutes);
+app.use('/api/hospitals/:hospitalId', shareRequestRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });

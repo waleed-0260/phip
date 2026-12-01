@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { escapeLike } = require('../utils/validators');
+const shareRequestModel = require('./shareRequestModel');
 
 const PRESCRIPTION_COLUMNS = `
   id, patient_id, hospital_id, record_id, doctor_name, diagnosis, notes,
@@ -130,6 +131,67 @@ async function countByPatient(hospitalId, patientId) {
   return rows[0].total;
 }
 
+const ACCESSIBLE_CONDITIONS = `
+  p.patient_id = $1
+  AND p.deleted_at IS NULL
+  AND (
+    p.hospital_id = $2
+    OR p.hospital_id IN (${shareRequestModel.activePartnerHospitalsSql('$2')})
+  )
+`;
+
+async function listAccessibleForPatient(patientId, hospitalId, { limit, offset } = {}) {
+  const values = [patientId, hospitalId];
+  let pagination = '';
+
+  if (limit !== undefined && offset !== undefined) {
+    values.push(limit, offset);
+    pagination = 'LIMIT $3 OFFSET $4';
+  }
+
+  const { rows } = await pool.query(
+    `SELECT p.*, h.name AS issuing_hospital_name, (p.hospital_id <> $2) AS is_shared
+     FROM prescriptions p
+     JOIN hospitals h ON h.id = p.hospital_id
+     WHERE ${ACCESSIBLE_CONDITIONS}
+     ORDER BY p.prescribed_at DESC ${pagination}`,
+    values
+  );
+
+  return attachItems(rows);
+}
+
+async function countAccessibleForPatient(patientId, hospitalId) {
+  const { rows } = await pool.query(
+    `SELECT COUNT(*)::int AS total
+     FROM prescriptions p
+     WHERE ${ACCESSIBLE_CONDITIONS}`,
+    [patientId, hospitalId]
+  );
+
+  return rows[0].total;
+}
+
+async function findAccessibleById(id, hospitalId) {
+  const { rows } = await pool.query(
+    `SELECT
+       p.*, pt.phip_id, pt.full_name AS patient_full_name,
+       h.name AS issuing_hospital_name, (p.hospital_id <> $2) AS is_shared
+     FROM prescriptions p
+     JOIN patients pt ON pt.id = p.patient_id
+     JOIN hospitals h ON h.id = p.hospital_id
+      WHERE p.id = $1 AND p.deleted_at IS NULL
+        AND (
+          p.hospital_id = $2
+          OR p.hospital_id IN (${shareRequestModel.activePartnerHospitalsSql('$2')})
+        )`,
+    [id, hospitalId]
+  );
+
+  const [row] = await attachItems(rows);
+  return row || null;
+}
+
 async function findByIdForHospital(id, hospitalId) {
   const { rows } = await pool.query(
     `SELECT
@@ -241,6 +303,9 @@ module.exports = {
   countByHospital,
   listByPatient,
   countByPatient,
+  listAccessibleForPatient,
+  countAccessibleForPatient,
+  findAccessibleById,
   findByIdForHospital,
   createPrescription,
   createItems,

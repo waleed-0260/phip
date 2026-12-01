@@ -7,6 +7,7 @@ import Card from "@/components/dashboard/Card";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
+import PatientSharing from "@/components/sharing/PatientSharing";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -31,9 +32,11 @@ export default async function PatientPage({
   }
 
   const { patient, counts, records, prescriptions } = detail;
-  const canWritePatient = can(session.role, "patient:write");
+  const isShared = Boolean(detail.isShared ?? patient.isShared);
+  const sourceHospitalName = detail.sourceHospitalName ?? patient.sourceHospitalName;
+  const canWritePatient = can(session.role, "patient:write") && !isShared;
   const canReadRecords = can(session.role, "record:read");
-  const canWriteRecords = can(session.role, "record:write");
+  const canWriteRecords = can(session.role, "record:write") && !isShared;
   const canReadPrescriptions = can(session.role, "prescription:read");
   const canWritePrescriptions = can(session.role, "prescription:write");
 
@@ -41,7 +44,7 @@ export default async function PatientPage({
     <div>
       <PageHeader
         title={patient.fullName}
-        description={`${patient.phipId} · ${patient.localMrn || "No MRN"} · ${patient.city || "Location not recorded"}`}
+        description={`${patient.phipId} · ${patient.localMrn || "No MRN"} · ${patient.city || "Location not recorded"}${isShared ? ` · Shared from ${sourceHospitalName || "partner hospital"}` : ""}`}
         actions={
           canWritePatient || canWriteRecords || canWritePrescriptions ? (
           <>
@@ -78,6 +81,14 @@ export default async function PatientPage({
         </Link>
       </div>
 
+      {isShared ? (
+        <p className="mt-4 rounded-md border border-green-15 bg-mint px-3 py-2 text-sm text-green">
+          This patient is shared from {sourceHospitalName || "a partner hospital"}. Patient details are
+          read-only. You can add new prescriptions, but existing prescriptions from that hospital
+          cannot be edited or deleted.
+        </p>
+      ) : null}
+
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card title="Patient details">
           <DetailList
@@ -95,7 +106,7 @@ export default async function PatientPage({
         </Card>
 
         <Card
-          title="Hospital relationship"
+          title={isShared ? "Shared patient" : "Hospital relationship"}
           actions={
             canWritePatient ? (
               <Link
@@ -108,17 +119,25 @@ export default async function PatientPage({
           }
         >
           <DetailList
-            items={[
-              { label: "Local MRN", value: patient.localMrn },
-              { label: "Relationship", value: <StatusBadge value={patient.relationType} /> },
-              { label: "Status", value: <StatusBadge value={patient.status} /> },
-              { label: "First visit", value: formatDateTime(patient.firstVisitAt) },
-              { label: "Last visit", value: formatDateTime(patient.lastVisitAt) },
-              {
-                label: "Created by this hospital",
-                value: patient.createdByThisHospital ? "Yes" : "No",
-              },
-            ]}
+            items={
+              isShared
+                ? [
+                    { label: "Source hospital", value: sourceHospitalName || "Partner hospital" },
+                    { label: "Access", value: "Read-only" },
+                    { label: "New prescriptions", value: "Allowed" },
+                  ]
+                : [
+                    { label: "Local MRN", value: patient.localMrn },
+                    { label: "Relationship", value: <StatusBadge value={patient.relationType} /> },
+                    { label: "Status", value: <StatusBadge value={patient.status} /> },
+                    { label: "First visit", value: formatDateTime(patient.firstVisitAt) },
+                    { label: "Last visit", value: formatDateTime(patient.lastVisitAt) },
+                    {
+                      label: "Created by this hospital",
+                      value: patient.createdByThisHospital ? "Yes" : "No",
+                    },
+                  ]
+            }
           />
         </Card>
       </div>
@@ -127,7 +146,11 @@ export default async function PatientPage({
       <Card
         className="mt-6"
         title="Medical records"
-        description={`${counts.records} record${counts.records === 1 ? "" : "s"} for this patient.`}
+        description={
+          isShared
+            ? "Medical records are not shared. You can still add a new prescription."
+            : `${counts.records} record${counts.records === 1 ? "" : "s"} for this patient.`
+        }
         actions={
           canWriteRecords ? (
             <Link
@@ -198,75 +221,15 @@ export default async function PatientPage({
       ) : null}
 
       {canReadPrescriptions ? (
-      <Card
-        className="mt-6"
-        title="Prescriptions"
-        description={`${counts.prescriptions} prescription${counts.prescriptions === 1 ? "" : "s"} for this patient.`}
-        actions={
-          canWritePrescriptions ? (
-            <Link
-              href={`/dashboard/patients/${patient.id}/prescriptions/new`}
-              className="text-sm font-semibold text-green underline underline-offset-4"
-            >
-              Add prescription
-            </Link>
-          ) : undefined
-        }
-      >
-        {prescriptions.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-green-15 text-xs font-semibold uppercase tracking-wide text-green-70">
-                  <th scope="col" className="pb-3 pr-4">
-                    Diagnosis
-                  </th>
-                  <th scope="col" className="px-4 pb-3">
-                    Doctor
-                  </th>
-                  <th scope="col" className="px-4 pb-3">
-                    Medicines
-                  </th>
-                  <th scope="col" className="px-4 pb-3">
-                    Prescribed
-                  </th>
-                  <th scope="col" className="pb-3 pl-4 text-right">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-green-15">
-                {prescriptions.map((prescription) => (
-                  <tr key={prescription.id}>
-                    <td className="py-4 pr-4 font-semibold text-green">
-                      {prescription.diagnosis}
-                    </td>
-                    <td className="px-4 py-4 text-sm text-green-70">
-                      {prescription.doctorName}
-                    </td>
-                    <td className="px-4 py-4 text-sm text-green-70">
-                      {prescription.items.length}
-                    </td>
-                    <td className="px-4 py-4 text-xs text-green-70">
-                      {formatDate(prescription.prescribedAt)}
-                    </td>
-                    <td className="py-4 pl-4 text-right">
-                      <Link
-                        href={`/dashboard/prescriptions/${prescription.id}`}
-                        className="text-sm font-semibold text-green underline underline-offset-4"
-                      >
-                        View
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="text-sm text-green-70">No prescriptions for this patient yet.</p>
-        )}
-      </Card>
+        <div className="mt-6">
+          <PatientSharing
+            patientId={patient.id}
+            initialPrescriptions={prescriptions}
+            canRequest={can(session.role, "share:request")}
+            isSharedPatient={isShared}
+            sourceHospitalName={sourceHospitalName}
+          />
+        </div>
       ) : null}
     </div>
   );

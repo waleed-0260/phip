@@ -35,6 +35,9 @@ export type Patient = {
   firstVisitAt: string;
   lastVisitAt: string;
   createdByThisHospital: boolean;
+  isShared: boolean;
+  sourceHospitalId: number | null;
+  sourceHospitalName: string | null;
 };
 
 export type RecordSummary = {
@@ -75,6 +78,9 @@ export type Prescription = {
   diagnosis: string;
   notes: string;
   prescribedAt: string;
+  issuingHospitalId?: number | null;
+  issuingHospitalName: string | null;
+  isShared: boolean;
   items: PrescriptionItem[];
 };
 
@@ -110,6 +116,9 @@ export type ApiPatientRow = {
   phone?: string | null;
   city?: string | null;
   created_by_hospital_id?: number;
+  is_shared?: boolean;
+  source_hospital_id?: number | null;
+  source_hospital_name?: string | null;
 };
 
 export type ApiLink = {
@@ -126,6 +135,10 @@ export type ApiPatientDetail = {
   patient: ApiPatientRow;
   link: ApiLink;
   counts: { records: number; prescriptions: number };
+  isShared?: boolean;
+  readOnly?: boolean;
+  sourceHospitalId?: number | null;
+  sourceHospitalName?: string | null;
 };
 
 export type ApiRecordRow = {
@@ -153,6 +166,7 @@ export type ApiPrescriptionItem = {
 export type ApiPrescriptionRow = {
   id: number;
   patient_id: string;
+  hospital_id?: number | null;
   record_id: number | null;
   phip_id?: string;
   patient_name?: string;
@@ -161,6 +175,8 @@ export type ApiPrescriptionRow = {
   diagnosis: string | null;
   notes: string | null;
   prescribed_at: string;
+  issuing_hospital_name?: string | null;
+  is_shared?: boolean;
   items: ApiPrescriptionItem[];
 };
 

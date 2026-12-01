@@ -3,6 +3,7 @@ const patientModel = require('../models/patientModel');
 const patientRecordModel = require('../models/patientRecordModel');
 const prescriptionModel = require('../models/prescriptionModel');
 const auditModel = require('../models/auditModel');
+const { recordSharedPrescriptionReads } = require('../utils/shareAudit');
 const { normalizeLimit, normalizeOffset } = require('../utils/pagination');
 const {
   ValidationError,
@@ -78,10 +79,12 @@ async function createForPatient(req, res, next) {
       return undefined;
     }
 
-    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    const linked = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
     if (!linked) {
       return res.status(404).json({ message: 'Patient not found' });
     }
+
+    await patientModel.ensureHospitalLink(null, req.hospital.id, patientId, 'treating');
 
     const items = validatePrescriptionItems(req.body.items);
     const doctorName = validateOptionalText(req.body.doctor_name, {
@@ -173,7 +176,7 @@ async function listForPatient(req, res, next) {
       return undefined;
     }
 
-    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    const linked = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
     if (!linked) {
       return res.status(404).json({ message: 'Patient not found' });
     }
@@ -182,9 +185,24 @@ async function listForPatient(req, res, next) {
     const offset = normalizeOffset(req.query.offset);
 
     const [prescriptions, total] = await Promise.all([
-      prescriptionModel.listByPatient(req.hospital.id, patientId, { limit, offset }),
-      prescriptionModel.countByPatient(req.hospital.id, patientId),
+      prescriptionModel.listAccessibleForPatient(patientId, req.hospital.id, { limit, offset }),
+      prescriptionModel.countAccessibleForPatient(patientId, req.hospital.id),
     ]);
+
+    const ownerHospitalIds = [
+      ...new Set(
+        prescriptions
+          .filter((prescription) => prescription.is_shared)
+          .map((prescription) => prescription.hospital_id)
+      ),
+    ];
+    if (ownerHospitalIds.length > 0) {
+      await recordSharedPrescriptionReads({
+        patientId,
+        readerHospitalId: req.hospital.id,
+        ownerHospitalIds,
+      });
+    }
 
     const patient = minimalPatient(linked.patient);
 
@@ -233,6 +251,35 @@ async function getPrescription(req, res, next) {
     );
     if (!prescription) {
       return res.status(404).json({ message: 'Prescription not found' });
+    }
+
+    return res.status(200).json({ prescription: shapePrescription(prescription) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function getSharedPrescription(req, res, next) {
+  try {
+    const prescriptionId = parsePrescriptionId(req, res);
+    if (!prescriptionId) {
+      return undefined;
+    }
+
+    const prescription = await prescriptionModel.findAccessibleById(
+      prescriptionId,
+      req.hospital.id
+    );
+    if (!prescription) {
+      return res.status(404).json({ message: 'Prescription not found' });
+    }
+
+    if (prescription.is_shared) {
+      await recordSharedPrescriptionReads({
+        patientId: prescription.patient_id,
+        readerHospitalId: req.hospital.id,
+        ownerHospitalIds: [prescription.hospital_id],
+      });
     }
 
     return res.status(200).json({ prescription: shapePrescription(prescription) });
@@ -366,6 +413,7 @@ module.exports = {
   listForPatient,
   listPrescriptions,
   getPrescription,
+  getSharedPrescription,
   updatePrescription,
   deletePrescription,
 };

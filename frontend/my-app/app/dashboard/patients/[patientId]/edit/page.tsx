@@ -28,6 +28,7 @@ export default async function EditPatientPage({
   }
 
   const { patient } = detail;
+  const isShared = Boolean(detail.isShared ?? patient.isShared);
 
   return (
     <div>
@@ -46,23 +47,35 @@ export default async function EditPatientPage({
       />
 
       <div className="mt-6 space-y-6">
-        {patient.createdByThisHospital ? (
-          <Card title="Patient details" className="max-w-3xl">
-            <PatientEditForm patient={patient} />
-          </Card>
-        ) : (
+        {isShared ? (
           <Card title="Shared patient details" className="max-w-3xl">
             <p className="text-sm leading-6 text-green-70">
-              This patient was created by another hospital. Shared demographic
-              details are read-only here; only the creating hospital can edit
-              them.
+              This patient is shared from a partner hospital. Demographics and the
+              hospital link are read-only here. You can still add a new prescription
+              from the patient detail page.
             </p>
           </Card>
-        )}
+        ) : (
+          <>
+            {patient.createdByThisHospital ? (
+              <Card title="Patient details" className="max-w-3xl">
+                <PatientEditForm patient={patient} />
+              </Card>
+            ) : (
+              <Card title="Shared patient details" className="max-w-3xl">
+                <p className="text-sm leading-6 text-green-70">
+                  This patient was created by another hospital. Shared demographic
+                  details are read-only here; only the creating hospital can edit
+                  them.
+                </p>
+              </Card>
+            )}
 
-        <Card title="Hospital link" className="max-w-3xl">
-          <PatientLinkForm patient={patient} />
-        </Card>
+            <Card title="Hospital link" className="max-w-3xl">
+              <PatientLinkForm patient={patient} />
+            </Card>
+          </>
+        )}
       </div>
     </div>
   );

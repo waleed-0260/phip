@@ -27,13 +27,18 @@ export default async function NewPrescriptionPage({
   }
 
   const { patient } = detail;
-  const records = await getPatientRecords(patient.id);
+  const isShared = Boolean(detail.isShared ?? patient.isShared);
+  const records = isShared ? [] : await getPatientRecords(patient.id);
 
   return (
     <div>
       <PageHeader
         title={`New prescription for ${patient.fullName}`}
-        description="Add prescribing details and one or more medicines to the shared patient record."
+        description={
+          isShared
+            ? `This prescription will be saved under your hospital. Existing prescriptions from ${detail.sourceHospitalName || "the partner hospital"} remain read-only.`
+            : "Add prescribing details and one or more medicines to the shared patient record."
+        }
         actions={
           <Link
             href={`/dashboard/patients/${patient.id}`}

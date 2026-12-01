@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const shareRequestModel = require('./shareRequestModel');
 const { escapeLike } = require('../utils/validators');
 
 const PATIENT_COLUMNS = `
@@ -46,6 +47,9 @@ function mapLinkedRow(row) {
       created_by_hospital_id: row.created_by_hospital_id,
       created_at: row.created_at,
       updated_at: row.updated_at,
+      is_shared: Boolean(row.is_shared),
+      source_hospital_id: row.source_hospital_id ?? row.hospital_id,
+      source_hospital_name: row.source_hospital_name ?? null,
     },
     link: {
       id: row.link_id,
@@ -67,14 +71,53 @@ async function getLinkedPatient(hospitalId, patientId) {
        p.date_of_birth, p.gender, p.blood_group, p.phone, p.city,
        p.created_by_hospital_id, p.created_at, p.updated_at,
        hp.id AS link_id, hp.hospital_id, hp.patient_id, hp.local_mrn,
-       hp.relation_type, hp.status AS link_status, hp.first_visit_at, hp.last_visit_at
+       hp.relation_type, hp.status AS link_status, hp.first_visit_at, hp.last_visit_at,
+       ch.name AS source_hospital_name,
+       p.created_by_hospital_id AS source_hospital_id,
+       (p.created_by_hospital_id IS NOT NULL AND p.created_by_hospital_id <> $1) AS is_shared
      FROM hospital_patients hp
      JOIN patients p ON p.id = hp.patient_id
+     LEFT JOIN hospitals ch ON ch.id = p.created_by_hospital_id
      WHERE hp.hospital_id = $1 AND hp.patient_id = $2 AND hp.status <> 'revoked'`,
     [hospitalId, patientId]
   );
 
   return mapLinkedRow(rows[0]);
+}
+
+async function getAccessiblePatient(hospitalId, patientId) {
+  const partners = shareRequestModel.activePartnerHospitalsSql('$1');
+  const { rows } = await pool.query(
+    `SELECT
+       p.id, p.phip_id, p.national_id_type, p.full_name, p.father_or_guardian,
+       p.date_of_birth, p.gender, p.blood_group, p.phone, p.city,
+       p.created_by_hospital_id, p.created_at, p.updated_at,
+       hp.id AS link_id, hp.hospital_id, hp.patient_id, hp.local_mrn,
+       hp.relation_type, hp.status AS link_status, hp.first_visit_at, hp.last_visit_at,
+       ch.name AS source_hospital_name,
+       p.created_by_hospital_id AS source_hospital_id,
+       (p.created_by_hospital_id IS NOT NULL AND p.created_by_hospital_id <> $1) AS is_shared
+     FROM hospital_patients hp
+     JOIN patients p ON p.id = hp.patient_id
+     LEFT JOIN hospitals ch ON ch.id = p.created_by_hospital_id
+     WHERE hp.patient_id = $2 AND hp.status <> 'revoked'
+       AND (hp.hospital_id = $1 OR hp.hospital_id IN (${partners}))
+     ORDER BY (hp.hospital_id = $1) DESC, hp.hospital_id ASC
+     LIMIT 1`,
+    [hospitalId, patientId]
+  );
+
+  return mapLinkedRow(rows[0]);
+}
+
+async function ensureHospitalLink(client, hospitalId, patientId, relationType = 'treating') {
+  const db = client || pool;
+  await db.query(
+    `INSERT INTO hospital_patients (hospital_id, patient_id, relation_type)
+     VALUES ($1, $2, $3)
+     ON CONFLICT (hospital_id, patient_id) DO NOTHING`,
+    [hospitalId, patientId, relationType]
+  );
 }
 
 async function registerOrLink(client, data) {
@@ -150,9 +193,25 @@ async function registerOrLink(client, data) {
   return { patient, link, alreadyExisted };
 }
 
-function buildListConditions(hospitalId, { search, status }) {
-  const conditions = ["hp.hospital_id = $1", "hp.status <> 'revoked'"];
+function buildListConditions(hospitalId, { search, status, includeShared = true }) {
+  const conditions = ["hp.status <> 'revoked'"];
   const values = [hospitalId];
+
+  if (includeShared) {
+    const partners = shareRequestModel.activePartnerHospitalsSql('$1');
+    conditions.push(`(hp.hospital_id = $1 OR (
+      hp.hospital_id IN (${partners})
+      AND NOT EXISTS (
+        SELECT 1
+        FROM hospital_patients own
+        WHERE own.patient_id = hp.patient_id
+          AND own.hospital_id = $1
+          AND own.status <> 'revoked'
+      )
+    ))`);
+  } else {
+    conditions.push('hp.hospital_id = $1');
+  }
 
   if (status) {
     values.push(status);
@@ -172,9 +231,13 @@ function buildListConditions(hospitalId, { search, status }) {
 
 async function listLinkedPatients(
   hospitalId,
-  { search, status, limit = 50, offset = 0, orderBy = 'visits' } = {}
+  { search, status, limit = 50, offset = 0, orderBy = 'visits', includeShared = true } = {}
 ) {
-  const { conditions, values } = buildListConditions(hospitalId, { search, status });
+  const { conditions, values } = buildListConditions(hospitalId, {
+    search,
+    status,
+    includeShared,
+  });
 
   values.push(limit, offset);
 
@@ -186,9 +249,12 @@ async function listLinkedPatients(
   const { rows } = await pool.query(
     `SELECT
        p.id, p.phip_id, p.full_name, p.date_of_birth, p.gender, p.created_at,
-       hp.local_mrn, hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at
+       hp.local_mrn, hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at,
+       p.created_by_hospital_id AS source_hospital_id, ch.name AS source_hospital_name,
+       (p.created_by_hospital_id IS NOT NULL AND p.created_by_hospital_id <> $1) AS is_shared
      FROM hospital_patients hp
      JOIN patients p ON p.id = hp.patient_id
+     LEFT JOIN hospitals ch ON ch.id = p.created_by_hospital_id
      WHERE ${conditions.join(' AND ')}
      ORDER BY ${order}
      LIMIT $${values.length - 1} OFFSET $${values.length}`,
@@ -198,8 +264,12 @@ async function listLinkedPatients(
   return rows;
 }
 
-async function countLinkedPatients(hospitalId, { search, status } = {}) {
-  const { conditions, values } = buildListConditions(hospitalId, { search, status });
+async function countLinkedPatients(hospitalId, { search, status, includeShared = true } = {}) {
+  const { conditions, values } = buildListConditions(hospitalId, {
+    search,
+    status,
+    includeShared,
+  });
 
   const { rows } = await pool.query(
     `SELECT COUNT(*)::int AS total
@@ -285,6 +355,8 @@ async function updateLink(hospitalId, patientId, data) {
 
 module.exports = {
   getLinkedPatient,
+  getAccessiblePatient,
+  ensureHospitalLink,
   registerOrLink,
   listLinkedPatients,
   countLinkedPatients,

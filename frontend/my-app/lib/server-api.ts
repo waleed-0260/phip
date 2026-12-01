@@ -143,6 +143,7 @@ function mapPatient(
   link?: Partial<ApiLink>,
   hospitalId?: number,
 ): Patient {
+  const isShared = Boolean(row.is_shared);
   return {
     id: row.id,
     phipId: text(row.phip_id),
@@ -154,13 +155,16 @@ function mapPatient(
     bloodGroup: text(row.blood_group),
     phone: text(row.phone),
     city: text(row.city),
-    localMrn: text(link?.local_mrn ?? row.local_mrn),
+    localMrn: isShared ? "" : text(link?.local_mrn ?? row.local_mrn),
     relationType: link?.relation_type ?? row.relation_type ?? "registered",
     status: link?.status ?? row.status ?? "active",
     firstVisitAt: text(link?.first_visit_at ?? row.first_visit_at),
     lastVisitAt: text(link?.last_visit_at ?? row.last_visit_at),
     createdByThisHospital: hospitalId !== undefined &&
       row.created_by_hospital_id === hospitalId,
+    isShared,
+    sourceHospitalId: row.source_hospital_id ?? null,
+    sourceHospitalName: text(row.source_hospital_name),
   };
 }
 
@@ -202,6 +206,9 @@ function mapPrescription(row: ApiPrescriptionRow): Prescription {
     diagnosis: text(row.diagnosis),
     notes: text(row.notes),
     prescribedAt: row.prescribed_at,
+    issuingHospitalId: row.hospital_id ?? null,
+    issuingHospitalName: row.issuing_hospital_name ?? null,
+    isShared: row.is_shared ?? false,
     items: (row.items ?? []).map((item) => ({
       id: item.id,
       medicineName: item.medicine_name,
@@ -278,6 +285,10 @@ export async function getPatients(filters: ListFilters = {}): Promise<{
 export async function getPatient(patientId: string): Promise<{
   patient: Patient;
   counts: { records: number; prescriptions: number };
+  isShared?: boolean;
+  readOnly?: boolean;
+  sourceHospitalId?: number | null;
+  sourceHospitalName?: string | null;
 } | null> {
   const session = await requirePermission("patient:read");
   const detail = await apiGetOrNull<ApiPatientDetail>(
@@ -291,6 +302,10 @@ export async function getPatient(patientId: string): Promise<{
   return {
     patient: mapPatient(detail.patient, detail.link, session.hospital.id),
     counts: detail.counts ?? { records: 0, prescriptions: 0 },
+    isShared: detail.isShared ?? Boolean(detail.patient.is_shared),
+    readOnly: detail.readOnly ?? Boolean(detail.patient.is_shared),
+    sourceHospitalId: detail.sourceHospitalId ?? detail.patient.source_hospital_id ?? null,
+    sourceHospitalName: detail.sourceHospitalName ?? detail.patient.source_hospital_name ?? null,
   };
 }
 
@@ -299,6 +314,10 @@ export async function getPatientDetail(patientId: string): Promise<{
   counts: { records: number; prescriptions: number };
   records: MedicalRecord[];
   prescriptions: Prescription[];
+  isShared?: boolean;
+  readOnly?: boolean;
+  sourceHospitalId?: number | null;
+  sourceHospitalName?: string | null;
 } | null> {
   const session = await requirePermission("patient:read");
   const detail = await getPatient(patientId);
@@ -401,6 +420,19 @@ export async function getPrescription(
   const session = await requirePermission("prescription:read");
   const data = await apiGetOrNull<{ prescription: ApiPrescriptionRow }>(
     hospitalPath(session, `/prescriptions/${encodeURIComponent(prescriptionId)}`),
+  );
+  return data ? mapPrescription(data.prescription) : null;
+}
+
+export async function getSharedPrescription(
+  prescriptionId: string,
+): Promise<Prescription | null> {
+  const session = await requirePermission("prescription:read");
+  const data = await apiGetOrNull<{ prescription: ApiPrescriptionRow }>(
+    hospitalPath(
+      session,
+      `/prescriptions/${encodeURIComponent(prescriptionId)}/shared`,
+    ),
   );
   return data ? mapPrescription(data.prescription) : null;
 }

@@ -42,7 +42,7 @@ export default async function PatientsPage({
     <div>
       <PageHeader
         title="Patients"
-        description="Patients linked to this hospital workspace. Registering an existing national ID creates a link instead of a duplicate patient."
+        description="Patients available to this hospital workspace, including patients shared by partner hospitals. Registering an existing national ID creates a link instead of a duplicate patient."
         actions={
           can(session.role, "patient:write") ? (
             <ButtonLink href="/dashboard/patients/new">Register patient</ButtonLink>
@@ -101,11 +101,11 @@ export default async function PatientsPage({
         </form>
 
         <p className="border-t border-green-15 py-3 text-xs text-green-70">
-          {total} patient{total === 1 ? "" : "s"} linked to this hospital.
+          {total} patient{total === 1 ? "" : "s"} available to this hospital.
         </p>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-left text-sm">
+          <table className="w-full min-w-[980px] text-left text-sm">
             <thead>
               <tr className="border-b border-green-15 text-xs font-semibold uppercase tracking-wide text-green-70">
                 <th scope="col" className="pb-3 pr-4">
@@ -116,6 +116,9 @@ export default async function PatientsPage({
                 </th>
                 <th scope="col" className="px-4 pb-3">
                   Local MRN
+                </th>
+                <th scope="col" className="px-4 pb-3">
+                  Source
                 </th>
                 <th scope="col" className="px-4 pb-3">
                   Relationship
@@ -151,6 +154,15 @@ export default async function PatientsPage({
                   <td className="px-4 py-4 font-mono text-xs text-green-70">
                     {patient.localMrn || "—"}
                   </td>
+                  <td className="px-4 py-4 text-xs text-green-70">
+                    {patient.isShared ? (
+                      <span className="rounded-full bg-green-10 px-2 py-1 font-semibold text-green">
+                        Shared from {patient.sourceHospitalName || "partner hospital"}
+                      </span>
+                    ) : (
+                      "This hospital"
+                    )}
+                  </td>
                   <td className="px-4 py-4">
                     <StatusBadge value={patient.relationType} />
                   </td>
@@ -172,7 +184,7 @@ export default async function PatientsPage({
               ))}
               {patients.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-sm text-green-70">
+                  <td colSpan={8} className="py-6 text-center text-sm text-green-70">
                     No patients match these filters.
                   </td>
                 </tr>

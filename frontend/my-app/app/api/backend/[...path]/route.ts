@@ -27,6 +27,12 @@ function permissionFor(path: string[], method: string): Permission | null {
     case "roles":
     case "users":
       return "roles:manage";
+    case "share-requests": {
+      const rest = path.slice(3);
+      const ownerAction = rest.includes("approve") || rest.includes("reject") || rest.includes("revoke");
+      const adminOnly = rest[0] === "incoming" || ownerAction;
+      return adminOnly ? "share:manage" : "share:request";
+    }
     case "records":
       return write ? "record:write" : "record:read";
     case "prescriptions":
@@ -37,6 +43,9 @@ function permissionFor(path: string[], method: string): Permission | null {
       }
       if (subresource === "prescriptions") {
         return write ? "prescription:write" : "prescription:read";
+      }
+      if (subresource === "share-status") {
+        return "prescription:read";
       }
       return write ? "patient:write" : "patient:read";
     default:

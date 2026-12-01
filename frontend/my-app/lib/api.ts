@@ -1,5 +1,11 @@
 import { getAuth } from "@/lib/auth";
-import type { Role, StaffUser } from "@/lib/types";
+import type {
+  ApiPrescriptionItem,
+  Pagination,
+  Prescription,
+  Role,
+  StaffUser,
+} from "@/lib/types";
 
 export type Hospital = {
   id: number;
@@ -99,6 +105,74 @@ export type PrescriptionInput = {
   diagnosis?: string | null;
   notes?: string | null;
   record_id?: number;
+};
+
+export type ShareStatus =
+  | "not_requested"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "revoked"
+  | "expired";
+
+export type ShareHospitalStatus = {
+  hospitalId: number;
+  hospitalName: string;
+  hospitalLabel: string;
+  status: ShareStatus;
+  requestId: number | null;
+  batchId: string | null;
+  expiresAt: string | null;
+  reason: string | null;
+};
+
+export type ShareStatusResponse = {
+  patientId: string;
+  summary: {
+    total: number;
+    shared: number;
+    pending: number;
+    rejected: number;
+    revoked: number;
+    expired: number;
+    not_requested: number;
+    shareCount: number;
+    totalIncludingOwn: number;
+  };
+  hospitals: ShareHospitalStatus[];
+};
+
+export type ShareRequestRow = {
+  id: number;
+  batch_id: string | null;
+  patient_id: string;
+  requesting_hospital_id: number;
+  owner_hospital_id: number;
+  status: Exclude<ShareStatus, "not_requested" | "expired">;
+  reason: string | null;
+  requested_at: string;
+  responded_at: string | null;
+  response_note: string | null;
+  consent_note: string | null;
+  expires_at: string | null;
+  owner_hospital_name?: string;
+  requesting_hospital_name?: string;
+  phip_id: string;
+  patient_full_name: string | null;
+};
+
+export type ShareListResponse = {
+  requests: ShareRequestRow[];
+  total: number;
+  pagination: Pagination;
+};
+
+export type BulkShareResponse = {
+  batchId: string;
+  created: number;
+  skipped: number;
+  totalOtherHospitals: number;
+  message?: string;
 };
 
 export class ApiError extends Error {
@@ -275,4 +349,148 @@ export function deletePrescription(
   return request(hospitalPath(`/prescriptions/${prescriptionId}`), {
     method: "DELETE",
   });
+}
+
+function shareQuery(status?: string): string {
+  return status ? `?status=${encodeURIComponent(status)}` : "";
+}
+
+export function requestShareHistory(
+  patientId: string,
+  reason: string,
+): Promise<BulkShareResponse> {
+  return request(hospitalPath("/share-requests/bulk"), {
+    method: "POST",
+    body: JSON.stringify({ patientId, reason }),
+  });
+}
+
+export function requestShareFromHospital(
+  patientId: string,
+  ownerHospitalId: number,
+  reason: string,
+): Promise<{ message: string; request: ShareRequestRow }> {
+  return request(hospitalPath("/share-requests"), {
+    method: "POST",
+    body: JSON.stringify({ patientId, ownerHospitalId, reason }),
+  });
+}
+
+export function getShareStatus(patientId: string): Promise<ShareStatusResponse> {
+  return request(
+    hospitalPath(`/patients/${encodeURIComponent(patientId)}/share-status`),
+  );
+}
+
+export function cancelShareBatch(
+  batchId: string,
+): Promise<{ message: string; cancelled: number }> {
+  return request(
+    hospitalPath(`/share-requests/batch/${encodeURIComponent(batchId)}/cancel`),
+    { method: "POST" },
+  );
+}
+
+export function getIncomingShareRequests(status?: string): Promise<ShareListResponse> {
+  return request(hospitalPath(`/share-requests/incoming${shareQuery(status)}`));
+}
+
+export function getIncomingShareRequestCount(status?: string): Promise<{ total: number }> {
+  return request(hospitalPath(`/share-requests/incoming/count${shareQuery(status)}`));
+}
+
+export function getOutgoingShareRequests(status?: string): Promise<ShareListResponse> {
+  return request(hospitalPath(`/share-requests/outgoing${shareQuery(status)}`));
+}
+
+export function approveShareRequest(
+  id: number,
+  input: { expiresInDays: number; consentNote?: string | null },
+): Promise<{ message: string; request: ShareRequestRow }> {
+  return request(hospitalPath(`/share-requests/${id}/approve`), {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function rejectShareRequest(
+  id: number,
+  note: string,
+): Promise<{ message: string; request: ShareRequestRow }> {
+  return request(hospitalPath(`/share-requests/${id}/reject`), {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  });
+}
+
+export function revokeShareRequest(
+  id: number,
+): Promise<{ message: string; request: ShareRequestRow }> {
+  return request(hospitalPath(`/share-requests/${id}/revoke`), {
+    method: "POST",
+  });
+}
+
+export function cancelShareRequest(
+  id: number,
+): Promise<{ message: string; request: ShareRequestRow }> {
+  return request(hospitalPath(`/share-requests/${id}/cancel`), {
+    method: "POST",
+  });
+}
+
+type PatientPrescriptionRow = {
+  id: number;
+  patient_id: string;
+  hospital_id?: number | null;
+  record_id?: number | null;
+  phip_id?: string;
+  patient_name?: string | null;
+  patient?: { id: string; phip_id: string; full_name: string | null } | null;
+  doctor_name?: string | null;
+  diagnosis?: string | null;
+  notes?: string | null;
+  prescribed_at: string;
+  issuing_hospital_name?: string | null;
+  is_shared?: boolean;
+  items?: ApiPrescriptionItem[];
+};
+
+function mapPatientPrescription(row: PatientPrescriptionRow): Prescription {
+  return {
+    id: row.id,
+    patientId: row.patient_id,
+    patientName: row.patient?.full_name ?? row.patient_name ?? "",
+    phipId: row.patient?.phip_id ?? row.phip_id ?? "",
+    recordId: row.record_id ?? null,
+    doctorName: row.doctor_name ?? "",
+    diagnosis: row.diagnosis ?? "",
+    notes: row.notes ?? "",
+    prescribedAt: row.prescribed_at,
+    issuingHospitalId: row.hospital_id ?? null,
+    issuingHospitalName: row.issuing_hospital_name ?? null,
+    isShared: row.is_shared ?? false,
+    items: (row.items ?? []).map((item) => ({
+      id: item.id,
+      medicineName: item.medicine_name,
+      dosage: item.dosage ?? "",
+      frequency: item.frequency ?? "",
+      durationDays: item.duration_days ?? null,
+      instructions: item.instructions ?? "",
+    })),
+  };
+}
+
+export function getPatientPrescriptions(patientId: string): Promise<{
+  prescriptions: Prescription[];
+  total: number;
+}> {
+  return request<{ prescriptions: PatientPrescriptionRow[]; total: number }>(
+    hospitalPath(
+      `/patients/${encodeURIComponent(patientId)}/prescriptions?limit=100`,
+    ),
+  ).then((data) => ({
+    prescriptions: (data.prescriptions ?? []).map(mapPatientPrescription),
+    total: data.total,
+  }));
 }

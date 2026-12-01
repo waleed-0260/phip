@@ -52,10 +52,14 @@ async function getDashboard(req, res, next) {
       recentActivity,
     ] = await Promise.all([
       recordModel.getStats(hospitalId),
-      patientModel.countLinkedPatients(hospitalId),
+      patientModel.countLinkedPatients(hospitalId, { includeShared: false }),
       prescriptionModel.countByHospital(hospitalId),
       recordModel.listByHospital(hospitalId, { limit: 5 }),
-      patientModel.listLinkedPatients(hospitalId, { limit: 5, orderBy: 'created' }),
+      patientModel.listLinkedPatients(hospitalId, {
+        limit: 5,
+        orderBy: 'created',
+        includeShared: false,
+      }),
       auditModel.listByHospital(hospitalId, { limit: 5 }),
     ]);
 

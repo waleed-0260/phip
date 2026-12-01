@@ -8,6 +8,8 @@ export type Permission =
   | "record:write"
   | "prescription:read"
   | "prescription:write"
+  | "share:request"
+  | "share:manage"
   | "audit:read"
   | "roles:manage"
   | "hospital:manage";
@@ -21,6 +23,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "record:write",
     "prescription:read",
     "prescription:write",
+    "share:request",
+    "share:manage",
     "audit:read",
     "roles:manage",
     "hospital:manage",
@@ -32,6 +36,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "record:write",
     "prescription:read",
     "prescription:write",
+    "share:request",
   ],
   data_entry: ["dashboard:view", "patient:read", "patient:write"],
 };
