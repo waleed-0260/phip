@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { HospitalDetail } from "./hospital-detail";
 
+export const instant = false;
+
 export default function HospitalDetailPage() {
   return (
     <Suspense
