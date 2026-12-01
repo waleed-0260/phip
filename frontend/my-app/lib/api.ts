@@ -32,7 +32,9 @@ export type RegisterInput = {
   district: string;
   ownerName: string;
   licenseNumber: string;
+  email: string;
   password: string;
+  emailVerificationToken?: string;
 };
 
 export type LoginInput = {
@@ -222,6 +224,30 @@ export function register(input: RegisterInput): Promise<AuthResponse> {
   return request<AuthResponse>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+export function sendHospitalVerificationCode(email: string): Promise<{
+  message: string;
+  expiresInSeconds: number;
+}> {
+  return request("/api/auth/hospital/send-code", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function verifyHospitalVerificationCode(
+  email: string,
+  code: string,
+): Promise<{
+  message: string;
+  emailVerificationToken: string;
+  expiresInSeconds: number;
+}> {
+  return request("/api/auth/hospital/verify-code", {
+    method: "POST",
+    body: JSON.stringify({ email, code }),
   });
 }
 

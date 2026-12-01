@@ -15,6 +15,18 @@ async function createUser({ hospitalId, hospitalName, name, email, passwordHash,
   return rows[0];
 }
 
+async function findByEmail(email) {
+  const { rows } = await pool.query(
+    `SELECT ${PUBLIC_COLUMNS}
+     FROM hospital_users
+     WHERE LOWER(email) = LOWER($1)
+     LIMIT 1`,
+    [email]
+  );
+
+  return rows[0] || null;
+}
+
 async function findByLogin({ email, hospitalName, role }) {
   const { rows } = await pool.query(
     `SELECT *
@@ -89,6 +101,7 @@ async function deactivateUser(id, hospitalId) {
 
 module.exports = {
   createUser,
+  findByEmail,
   findByLogin,
   findByIdForHospital,
   listByHospital,

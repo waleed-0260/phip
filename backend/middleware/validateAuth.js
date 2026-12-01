@@ -6,6 +6,8 @@ const REGISTER_FIELDS = [
   'ownerName',
   'licenseNumber',
   'password',
+  'email',
+  'emailVerificationToken',
 ];
 
 function validateRegister(req, res, next) {
@@ -19,6 +21,26 @@ function validateRegister(req, res, next) {
 
   if (String(req.body.password).length < 8) {
     return res.status(400).json({ message: 'Password must be at least 8 characters long' });
+  }
+
+  next();
+}
+
+function validateHospitalSendCode(req, res, next) {
+  const email = String(req.body.email || '').trim();
+  if (!email) {
+    return res.status(400).json({ message: 'email is required' });
+  }
+
+  next();
+}
+
+function validateHospitalVerifyCode(req, res, next) {
+  const email = String(req.body.email || '').trim();
+  const code = String(req.body.code || '').trim();
+
+  if (!email || !code) {
+    return res.status(400).json({ message: 'email and code are required' });
   }
 
   next();
@@ -44,4 +66,10 @@ function validateStaffLogin(req, res, next) {
   next();
 }
 
-module.exports = { validateRegister, validateLogin, validateStaffLogin };
+module.exports = {
+  validateRegister,
+  validateHospitalSendCode,
+  validateHospitalVerifyCode,
+  validateLogin,
+  validateStaffLogin,
+};

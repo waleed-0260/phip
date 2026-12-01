@@ -10,6 +10,7 @@ export const registerSchema = z.object({
   district: required("District"),
   ownerName: required("Owner name"),
   licenseNumber: required("License number"),
+  email: z.string().trim().min(1, "Email is required").email("Enter a valid email"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters long"),

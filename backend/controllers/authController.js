@@ -1,13 +1,97 @@
 const bcrypt = require('bcrypt');
 const hospitalModel = require('../models/hospitalModel');
 const hospitalUserModel = require('../models/hospitalUserModel');
-const { signToken } = require('../utils/token');
-const {validateEmail, validateRole} = require('../utils/validators');
+const {
+  signToken,
+  signEmailVerificationToken,
+  verifyEmailVerificationToken,
+} = require('../utils/token');
+const { validateEmail, validateRole } = require('../utils/validators');
+const { requestOtp, verifyOtp } = require('../utils/otpStore');
+const { sendOtpEmail } = require('../utils/sendOtpEmail');
 const SALT_ROUNDS = 12;
+
+async function sendHospitalVerificationCode(req, res, next) {
+  try {
+    const email = validateEmail(req.body.email);
+    const existingUser = await hospitalUserModel.findByEmail(email);
+
+    if (existingUser) {
+      return res.status(409).json({ message: 'This email is already registered' });
+    }
+
+    const result = requestOtp(email);
+    if (!result.ok) {
+      return res.status(429).json({
+        message: 'Please wait before requesting another code',
+        retryAfterSeconds: result.retryAfterSeconds,
+      });
+    }
+
+    await sendOtpEmail(email, result.code);
+
+    return res.status(200).json({
+      message: 'Verification code sent',
+      expiresInSeconds: result.expiresInSeconds,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function verifyHospitalVerificationCode(req, res, next) {
+  try {
+    const email = validateEmail(req.body.email);
+    const code = String(req.body.code || '').trim();
+
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({ message: 'Verification code must be 6 digits' });
+    }
+
+    const result = verifyOtp(email, code);
+    if (result.status === 'expired') {
+      return res.status(400).json({ message: 'Verification code expired. Request a new code.' });
+    }
+    if (result.status === 'too_many') {
+      return res.status(429).json({ message: 'Too many attempts. Request a new code.' });
+    }
+    if (result.status !== 'ok') {
+      return res.status(400).json({ message: 'Invalid verification code' });
+    }
+
+    return res.status(200).json({
+      message: 'Email verified',
+      emailVerificationToken: signEmailVerificationToken(email),
+      expiresInSeconds: 15 * 60,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
 
 async function register(req, res, next) {
   try {
-    const { name, city, province, district, ownerName, licenseNumber, password } = req.body;
+    const {
+      name,
+      city,
+      province,
+      district,
+      ownerName,
+      licenseNumber,
+      password,
+      email,
+      emailVerificationToken,
+    } = req.body;
+
+    const validatedEmail = validateEmail(email);
+    if (!verifyEmailVerificationToken(emailVerificationToken, validatedEmail)) {
+      return res.status(401).json({ message: 'Email verification is required or has expired' });
+    }
+
+    const existingEmail = await hospitalUserModel.findByEmail(validatedEmail);
+    if (existingEmail) {
+      return res.status(409).json({ message: 'This email is already registered' });
+    }
 
     const existing = await hospitalModel.findByLicenseNumber(licenseNumber);
     if (existing) {
@@ -127,4 +211,11 @@ async function me(req, res) {
   });
 }
 
-module.exports = { register, login, staffLogin, me };
+module.exports = {
+  register,
+  login,
+  staffLogin,
+  me,
+  sendHospitalVerificationCode,
+  verifyHospitalVerificationCode,
+};

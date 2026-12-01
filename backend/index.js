@@ -14,6 +14,7 @@ const shareRequestRoutes = require('./routes/shareRequestRoutes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json());
 
@@ -35,7 +36,9 @@ app.use((req, res) => {
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ message: 'Internal server error' });
+  res.status(err.statusCode || 500).json({
+    message: err.statusCode ? err.message : 'Internal server error',
+  });
 });
 
 app.listen(PORT, () => {
