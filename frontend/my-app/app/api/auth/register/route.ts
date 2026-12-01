@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backendFetchWithRetry } from "@/lib/backend";
-import { TOKEN_COOKIE, tokenCookieOptions } from "@/lib/auth-token";
 import type { Hospital } from "@/lib/api";
 
-type AuthPayload = {
-  token?: string;
+type RegisterPayload = {
   hospital?: Hospital;
   message?: string;
 };
@@ -17,25 +15,9 @@ export async function POST(request: NextRequest) {
       body: await request.text(),
     });
 
-    const data = (await response.json().catch(() => ({}))) as AuthPayload;
+    const data = (await response.json().catch(() => ({}))) as RegisterPayload;
 
-    if (!response.ok) {
-      return NextResponse.json(data, { status: response.status });
-    }
-
-    if (!data.token) {
-      return NextResponse.json(
-        { message: "Unexpected response from the authentication server" },
-        { status: 502 },
-      );
-    }
-
-    const nextResponse = NextResponse.json(
-      { hospital: data.hospital },
-      { status: response.status },
-    );
-    nextResponse.cookies.set(TOKEN_COOKIE, data.token, tokenCookieOptions);
-    return nextResponse;
+    return NextResponse.json(data, { status: response.status });
   } catch (error) {
     console.error("Register proxy failed to reach backend:", error);
     return NextResponse.json(

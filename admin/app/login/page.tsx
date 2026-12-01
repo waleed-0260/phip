@@ -45,7 +45,7 @@ export default function LoginPage() {
     }
   }
 
-  if (!hydrated || session) {
+  if (session) {
     return (
       <div className="flex min-h-screen items-center justify-center text-sm text-zinc-500">
         Loading…

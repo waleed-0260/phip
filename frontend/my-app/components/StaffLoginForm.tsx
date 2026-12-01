@@ -5,19 +5,32 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { ApiError, staffLogin } from "@/lib/api";
+import {
+  ApiError,
+  isApprovalError,
+  staffLogin,
+  type HospitalApprovalCode,
+} from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 import { formatRole } from "@/lib/format";
 import { staffLoginSchema, type StaffLoginValues } from "@/lib/validators";
+import ApprovalNotice from "./ApprovalNotice";
 import FormField, { inputClass } from "./FormField";
 import PasswordInput from "./PasswordInput";
 import { buttonStyles } from "./ButtonLink";
 
 const staffRoleOptions = ["admin", "doctor", "data_entry"] as const;
 
+type ApprovalError = {
+  code: HospitalApprovalCode;
+  message: string;
+  reason: string | null;
+};
+
 export default function StaffLoginForm() {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const [approvalError, setApprovalError] = useState<ApprovalError | null>(null);
   const {
     register: registerField,
     handleSubmit,
@@ -34,6 +47,7 @@ export default function StaffLoginForm() {
 
   const onSubmit = async (values: StaffLoginValues) => {
     setFormError(null);
+    setApprovalError(null);
 
     try {
       const auth = await staffLogin(values);
@@ -41,6 +55,15 @@ export default function StaffLoginForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (error) {
+      if (isApprovalError(error)) {
+        setApprovalError({
+          code: error.code,
+          message: error.message,
+          reason: error.rejectionReason ?? null,
+        });
+        return;
+      }
+
       setFormError(
         error instanceof ApiError
           ? error.message
@@ -51,6 +74,14 @@ export default function StaffLoginForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      {approvalError ? (
+        <ApprovalNotice
+          code={approvalError.code}
+          message={approvalError.message}
+          reason={approvalError.reason}
+        />
+      ) : null}
+
       {formError ? (
         <div
           role="alert"

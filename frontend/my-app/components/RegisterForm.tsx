@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
@@ -10,16 +9,16 @@ import {
   register,
   sendHospitalVerificationCode,
   verifyHospitalVerificationCode,
+  type RegisterResponse,
 } from "@/lib/api";
-import { saveAuth } from "@/lib/auth";
 import { registerSchema, type RegisterValues } from "@/lib/validators";
 import FormField, { inputClass } from "./FormField";
 import PasswordInput from "./PasswordInput";
-import { buttonStyles } from "./ButtonLink";
+import ButtonLink, { buttonStyles } from "./ButtonLink";
 
 export default function RegisterForm() {
-  const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const [registration, setRegistration] = useState<RegisterResponse | null>(null);
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [emailCode, setEmailCode] = useState("");
   const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null);
@@ -121,16 +120,61 @@ export default function RegisterForm() {
     }
 
     try {
-      const auth = await register({ ...values, emailVerificationToken });
-      saveAuth(auth);
-      router.push("/dashboard");
-      router.refresh();
+      const result = await register({ ...values, emailVerificationToken });
+      setRegistration(result);
     } catch (error) {
       setFormError(
         errorMessage(error, "Unable to create your account. Please try again."),
       );
     }
   };
+
+  if (registration) {
+    return (
+      <div className="space-y-5">
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-md border border-green bg-mint p-3 text-sm leading-6 text-green"
+        >
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <p className="font-semibold">Registration submitted</p>
+            <p className="mt-1">{registration.message}</p>
+          </div>
+        </div>
+
+        <dl className="rounded-md border border-green-15 bg-white p-4 text-sm">
+          <div className="flex justify-between gap-4 py-1">
+            <dt className="text-green-70">Hospital</dt>
+            <dd className="text-right font-semibold text-green">
+              {registration.hospital.name}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4 py-1">
+            <dt className="text-green-70">License number</dt>
+            <dd className="text-right font-mono text-green">
+              {registration.hospital.license_number}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4 py-1">
+            <dt className="text-green-70">Status</dt>
+            <dd className="text-right font-semibold text-green">
+              Pending approval
+            </dd>
+          </div>
+        </dl>
+
+        <p className="text-sm leading-6 text-green-70">
+          A platform administrator will review your registration. You will be
+          able to log in once your hospital is approved.
+        </p>
+
+        <ButtonLink href="/login" variant="solid" className="w-full">
+          Go to login
+        </ButtonLink>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">

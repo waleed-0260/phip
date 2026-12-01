@@ -7,6 +7,8 @@ import type {
   StaffUser,
 } from "@/lib/types";
 
+export type HospitalStatus = "pending" | "approved" | "rejected";
+
 export type Hospital = {
   id: number;
   name: string;
@@ -15,6 +17,8 @@ export type Hospital = {
   district: string;
   owner_name: string;
   license_number: string;
+  status?: HospitalStatus;
+  rejection_reason?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -24,6 +28,15 @@ export type AuthResponse = {
   staff?: StaffUser | null;
   role?: Role | null;
 };
+
+export type RegisterResponse = {
+  message: string;
+  hospital: Hospital;
+};
+
+export type HospitalApprovalCode =
+  | "HOSPITAL_PENDING_APPROVAL"
+  | "HOSPITAL_REJECTED";
 
 export type RegisterInput = {
   name: string;
@@ -179,12 +192,31 @@ export type BulkShareResponse = {
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
+  rejectionReason?: string | null;
 
-  constructor(message: string, status: number) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    rejectionReason?: string | null,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
+    this.rejectionReason = rejectionReason ?? null;
   }
+}
+
+export function isApprovalError(
+  error: unknown,
+): error is ApiError & { code: HospitalApprovalCode } {
+  return (
+    error instanceof ApiError &&
+    (error.code === "HOSPITAL_PENDING_APPROVAL" ||
+      error.code === "HOSPITAL_REJECTED")
+  );
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -206,22 +238,31 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!response.ok) {
-    const message =
-      payload &&
-      typeof payload === "object" &&
-      "message" in payload &&
-      typeof payload.message === "string"
-        ? payload.message
-        : "Something went wrong. Please try again.";
+    const body =
+      payload && typeof payload === "object"
+        ? (payload as {
+            message?: unknown;
+            code?: unknown;
+            rejectionReason?: unknown;
+          })
+        : null;
 
-    throw new ApiError(message, response.status);
+    const message =
+      typeof body?.message === "string"
+        ? body.message
+        : "Something went wrong. Please try again.";
+    const code = typeof body?.code === "string" ? body.code : undefined;
+    const rejectionReason =
+      typeof body?.rejectionReason === "string" ? body.rejectionReason : null;
+
+    throw new ApiError(message, response.status, code, rejectionReason);
   }
 
   return payload as T;
 }
 
-export function register(input: RegisterInput): Promise<AuthResponse> {
-  return request<AuthResponse>("/api/auth/register", {
+export function register(input: RegisterInput): Promise<RegisterResponse> {
+  return request<RegisterResponse>("/api/auth/register", {
     method: "POST",
     body: JSON.stringify(input),
   });

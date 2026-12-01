@@ -13,12 +13,12 @@ export default function RegisterPage() {
       variant="register"
       panelTitle="Create your account"
       panelPoints={[
-        "Registered hospitals only",
+        "Administrator approval required",
         "Patient-controlled access",
         "Every access is logged",
       ]}
       formTitle="Register your hospital"
-      formDescription="Create an account for your hospital. Only registered hospitals can access patient records."
+      formDescription="Create an account for your hospital. A platform administrator reviews each registration before the account can sign in."
       footer={
         <>
           Already have an account?{" "}

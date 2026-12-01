@@ -295,7 +295,7 @@ export function HospitalDetail() {
             </button>
             {hospital.status === "approved" ? (
               <p className="mt-2 text-xs text-zinc-500">
-                This hospital is already approved.
+                This hospital is  approved.
               </p>
             ) : null}
 
@@ -324,7 +324,7 @@ export function HospitalDetail() {
               </button>
               {hospital.status === "rejected" ? (
                 <p className="mt-2 text-xs text-zinc-500">
-                  This hospital is already rejected.
+                  This hospital is  rejected.
                 </p>
               ) : null}
             </form>

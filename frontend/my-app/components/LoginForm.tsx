@@ -5,16 +5,29 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { ApiError, login } from "@/lib/api";
+import {
+  ApiError,
+  isApprovalError,
+  login,
+  type HospitalApprovalCode,
+} from "@/lib/api";
 import { saveAuth } from "@/lib/auth";
 import { loginSchema, type LoginValues } from "@/lib/validators";
+import ApprovalNotice from "./ApprovalNotice";
 import FormField, { inputClass } from "./FormField";
 import PasswordInput from "./PasswordInput";
 import { buttonStyles } from "./ButtonLink";
 
+type ApprovalError = {
+  code: HospitalApprovalCode;
+  message: string;
+  reason: string | null;
+};
+
 export default function LoginForm() {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const [approvalError, setApprovalError] = useState<ApprovalError | null>(null);
   const {
     register: registerField,
     handleSubmit,
@@ -29,6 +42,7 @@ export default function LoginForm() {
 
   const onSubmit = async (values: LoginValues) => {
     setFormError(null);
+    setApprovalError(null);
 
     try {
       const auth = await login(values);
@@ -36,6 +50,15 @@ export default function LoginForm() {
       router.push("/dashboard");
       router.refresh();
     } catch (error) {
+      if (isApprovalError(error)) {
+        setApprovalError({
+          code: error.code,
+          message: error.message,
+          reason: error.rejectionReason ?? null,
+        });
+        return;
+      }
+
       setFormError(
         error instanceof ApiError
           ? error.message
@@ -46,6 +69,14 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+      {approvalError ? (
+        <ApprovalNotice
+          code={approvalError.code}
+          message={approvalError.message}
+          reason={approvalError.reason}
+        />
+      ) : null}
+
       {formError ? (
         <div
           role="alert"
