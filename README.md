@@ -55,6 +55,19 @@ All admin routes require a platform-admin token (`Authorization: Bearer <token>`
 | `PATCH` | `/api/admin/hospitals/:hospitalId/approve` |
 | `PATCH` | `/api/admin/hospitals/:hospitalId/reject` (`{ "reason": "..." }`) |
 
+## Admin app
+
+```bash
+cd admin
+npm install
+cp .env.example .env.local   # optional; defaults to http://localhost:5000
+npm run dev -- --port 3001   # http://localhost:3001
+```
+
+Sign in with the platform-admin credentials from `backend/.env` (created by
+`npm run db:create-admin`). The admin app keeps its JWT in `localStorage` and sends
+it as a Bearer token; see `admin/README.md`.
+
 ## CORS
 
 Set `FRONTEND_URL` and `ADMIN_URL` in `backend/.env` (defaults `http://localhost:3000` and
