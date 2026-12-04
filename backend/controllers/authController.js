@@ -1,16 +1,26 @@
 const bcrypt = require('bcrypt');
+const crypto = require('crypto');
 const hospitalModel = require('../models/hospitalModel');
 const hospitalUserModel = require('../models/hospitalUserModel');
+const passwordResetModel = require('../models/passwordResetModel');
 const {
   signToken,
   signEmailVerificationToken,
   verifyEmailVerificationToken,
 } = require('../utils/token');
-const { validateEmail, validateRole } = require('../utils/validators');
+const { validateEmail, validatePassword, validateRole } = require('../utils/validators');
 const { requestOtp, verifyOtp } = require('../utils/otpStore');
-const { sendOtpEmail } = require('../utils/sendOtpEmail');
+const { sendOtpEmail, sendPasswordResetEmail } = require('../utils/sendOtpEmail');
 const { HOSPITAL_STATUS, HOSPITAL_STATUS_ERROR_CODES } = require('../constants/hospitalStatus');
 const SALT_ROUNDS = 12;
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
+const GENERIC_RESET_MESSAGE =
+  'If the license number and email match a registered hospital, a password reset link has been sent.';
+const INVALID_RESET_MESSAGE = 'This reset link is invalid or has expired.';
+
+function hashResetToken(rawToken) {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
+}
 
 function blockedHospitalResponse(hospital) {
   if (hospital.status === HOSPITAL_STATUS.REJECTED) {
@@ -96,6 +106,107 @@ async function verifyHospitalVerificationCode(req, res, next) {
   }
 }
 
+async function forgotHospitalPassword(req, res, next) {
+  try {
+    const licenseNumber = String(req.body.licenseNumber || '').trim();
+    const email = validateEmail(req.body.email);
+
+    if (!licenseNumber) {
+      return res.status(400).json({ message: 'licenseNumber and email are required' });
+    }
+
+    const hospital = await hospitalModel.findByLicenseAndVerifiedEmail(licenseNumber, email);
+
+    if (hospital) {
+      await passwordResetModel.deleteActiveForHospital(hospital.id);
+
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = hashResetToken(rawToken);
+      const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+
+      await passwordResetModel.createToken({
+        hospitalId: hospital.id,
+        tokenHash,
+        expiresAt,
+      });
+
+      const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
+      const resetUrl = `${frontendUrl}/hospital/reset-password?token=${rawToken}`;
+
+      void sendPasswordResetEmail(hospital.email, hospital.name, resetUrl).catch((err) => {
+        console.error('Failed to send hospital password reset email:', err.message);
+      });
+    }
+
+    return res.status(200).json({ message: GENERIC_RESET_MESSAGE });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function validateHospitalResetToken(req, res, next) {
+  try {
+    const token = String(req.query.token || '').trim();
+
+    if (!token) {
+      return res.status(400).json({ message: INVALID_RESET_MESSAGE });
+    }
+
+    const reset = await passwordResetModel.findValidByTokenHash(hashResetToken(token));
+    if (!reset) {
+      return res.status(400).json({ message: INVALID_RESET_MESSAGE });
+    }
+
+    return res.status(200).json({ valid: true });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function resetHospitalPassword(req, res, next) {
+  try {
+    const token = String(req.body.token || '').trim();
+    const newPassword = req.body.newPassword;
+    const confirmPassword = req.body.confirmPassword;
+
+    if (!token) {
+      return res.status(400).json({ message: INVALID_RESET_MESSAGE });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ message: 'Passwords do not match' });
+    }
+
+    const validatedPassword = validatePassword(newPassword);
+    const tokenHash = hashResetToken(token);
+
+    const reset = await passwordResetModel.findValidByTokenHash(tokenHash);
+    if (!reset) {
+      return res.status(400).json({ message: INVALID_RESET_MESSAGE });
+    }
+
+    const sameAsCurrent = await bcrypt.compare(validatedPassword, reset.password_hash);
+    if (sameAsCurrent) {
+      return res.status(400).json({
+        message: 'New password must be different from your current password',
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(validatedPassword, SALT_ROUNDS);
+    const completed = await passwordResetModel.completeReset({ tokenHash, passwordHash });
+
+    if (!completed) {
+      return res.status(400).json({ message: INVALID_RESET_MESSAGE });
+    }
+
+    return res.status(200).json({
+      message: 'Password reset successful. You can now log in.',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function register(req, res, next) {
   try {
     const {
@@ -135,6 +246,7 @@ async function register(req, res, next) {
       ownerName,
       licenseNumber,
       passwordHash,
+      email: validatedEmail,
     });
 
     return res.status(201).json({
@@ -300,4 +412,7 @@ module.exports = {
   me,
   sendHospitalVerificationCode,
   verifyHospitalVerificationCode,
+  forgotHospitalPassword,
+  validateHospitalResetToken,
+  resetHospitalPassword,
 };

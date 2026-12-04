@@ -3,7 +3,8 @@ const { HOSPITAL_STATUS } = require('../constants/hospitalStatus');
 
 const PUBLIC_COLUMNS = `
   id, name, city, province, district, owner_name, license_number,
-  status, rejection_reason, reviewed_by, reviewed_at, created_at, updated_at
+  status, rejection_reason, reviewed_by, reviewed_at, password_changed_at,
+  created_at, updated_at
 `;
 
 const ADMIN_COLUMNS = `
@@ -43,13 +44,14 @@ function buildAdminFilters({ status, search }) {
 }
 
 async function createHospital(data) {
-  const { name, city, province, district, ownerName, licenseNumber, passwordHash } = data;
+  const { name, city, province, district, ownerName, licenseNumber, passwordHash, email } = data;
 
   const { rows } = await pool.query(
-    `INSERT INTO hospitals (name, city, province, district, owner_name, license_number, password_hash, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO hospitals
+       (name, city, province, district, owner_name, license_number, password_hash, status, email, email_verified)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE)
      RETURNING ${PUBLIC_COLUMNS}`,
-    [name, city, province, district, ownerName, licenseNumber, passwordHash, HOSPITAL_STATUS.PENDING]
+    [name, city, province, district, ownerName, licenseNumber, passwordHash, HOSPITAL_STATUS.PENDING, email]
   );
 
   return rows[0];
@@ -61,6 +63,20 @@ async function findByLicenseNumber(licenseNumber, includePassword = false) {
   const { rows } = await pool.query(
     `SELECT ${columns} FROM hospitals WHERE license_number = $1`,
     [licenseNumber]
+  );
+
+  return rows[0] || null;
+}
+
+async function findByLicenseAndVerifiedEmail(licenseNumber, email) {
+  const { rows } = await pool.query(
+    `SELECT id, name, email
+     FROM hospitals
+     WHERE license_number = $1
+       AND LOWER(email) = LOWER($2)
+       AND email_verified = TRUE
+     LIMIT 1`,
+    [licenseNumber, email]
   );
 
   return rows[0] || null;
@@ -174,6 +190,7 @@ async function updateHospital(id, data) {
 module.exports = {
   createHospital,
   findByLicenseNumber,
+  findByLicenseAndVerifiedEmail,
   findById,
   findByIdForAdmin,
   listForAdmin,

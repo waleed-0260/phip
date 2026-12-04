@@ -15,6 +15,7 @@ const HOSPITALS = [
     district: 'Islamabad',
     ownerName: 'Dr. Muhammad Aslam',
     licenseNumber: 'ISB-SHIFA-001',
+    email: 'admin@shifa.example',
   },
   {
     name: 'Jinnah Hospital Lahore',
@@ -23,6 +24,7 @@ const HOSPITALS = [
     district: 'Lahore',
     ownerName: 'Dr. Shahid Malik',
     licenseNumber: 'LHR-JINNAH-002',
+    email: 'admin@jinnah.example',
   },
   {
     name: 'Aga Khan University Hospital',
@@ -31,6 +33,7 @@ const HOSPITALS = [
     district: 'Karachi',
     ownerName: 'Dr. Farah Ali',
     licenseNumber: 'KHI-AGAKHAN-003',
+    email: 'admin@agakhan.example',
   },
 ];
 
@@ -534,8 +537,8 @@ function creatorLicenseForPatient(patientKey) {
 async function upsertHospital(client, hospital, passwordHash) {
   const { rows } = await client.query(
     `INSERT INTO hospitals
-       (name, city, province, district, owner_name, license_number, password_hash, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'approved')
+       (name, city, province, district, owner_name, license_number, password_hash, status, email, email_verified)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'approved', $8, TRUE)
      ON CONFLICT (license_number) DO UPDATE SET
        name = EXCLUDED.name,
        city = EXCLUDED.city,
@@ -544,6 +547,8 @@ async function upsertHospital(client, hospital, passwordHash) {
        owner_name = EXCLUDED.owner_name,
        password_hash = EXCLUDED.password_hash,
        status = 'approved',
+       email = EXCLUDED.email,
+       email_verified = TRUE,
        updated_at = NOW()
      RETURNING id`,
     [
@@ -554,6 +559,7 @@ async function upsertHospital(client, hospital, passwordHash) {
       hospital.ownerName,
       hospital.licenseNumber,
       passwordHash,
+      hospital.email,
     ]
   );
 

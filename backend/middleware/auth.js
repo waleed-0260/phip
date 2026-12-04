@@ -20,6 +20,15 @@ async function protect(req, res, next) {
       return res.status(401).json({ message: 'Not authorized, hospital not found' });
     }
 
+    if (hospital.password_changed_at) {
+      const changedAt = Math.floor(new Date(hospital.password_changed_at).getTime() / 1000);
+      if (Number.isFinite(changedAt) && decoded.iat && decoded.iat < changedAt) {
+        return res.status(401).json({
+          message: 'Session expired after a password change. Please log in again.',
+        });
+      }
+    }
+
     if (hospital.status !== HOSPITAL_STATUS.APPROVED) {
       if (hospital.status === HOSPITAL_STATUS.REJECTED) {
         return res.status(403).json({

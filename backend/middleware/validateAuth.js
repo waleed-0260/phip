@@ -46,6 +46,35 @@ function validateHospitalVerifyCode(req, res, next) {
   next();
 }
 
+function validateHospitalForgotPassword(req, res, next) {
+  const licenseNumber = String(req.body.licenseNumber || '').trim();
+  const email = String(req.body.email || '').trim();
+
+  if (!licenseNumber || !email) {
+    return res.status(400).json({ message: 'licenseNumber and email are required' });
+  }
+
+  next();
+}
+
+function validateHospitalResetPassword(req, res, next) {
+  const token = String(req.body.token || '').trim();
+  const newPassword = req.body.newPassword;
+  const confirmPassword = req.body.confirmPassword;
+
+  if (!token || !newPassword || !confirmPassword) {
+    return res.status(400).json({
+      message: 'token, newPassword and confirmPassword are required',
+    });
+  }
+
+  if (newPassword !== confirmPassword) {
+    return res.status(400).json({ message: 'Passwords do not match' });
+  }
+
+  next();
+}
+
 function validateLogin(req, res, next) {
   const { licenseNumber, password } = req.body;
 
@@ -80,6 +109,8 @@ module.exports = {
   validateRegister,
   validateHospitalSendCode,
   validateHospitalVerifyCode,
+  validateHospitalForgotPassword,
+  validateHospitalResetPassword,
   validateLogin,
   validateStaffLogin,
   validateAdminLogin,

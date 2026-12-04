@@ -8,11 +8,16 @@ const {
   me,
   sendHospitalVerificationCode,
   verifyHospitalVerificationCode,
+  forgotHospitalPassword,
+  validateHospitalResetToken,
+  resetHospitalPassword,
 } = require('../controllers/authController');
 const {
   validateRegister,
   validateHospitalSendCode,
   validateHospitalVerifyCode,
+  validateHospitalForgotPassword,
+  validateHospitalResetPassword,
   validateLogin,
   validateStaffLogin,
   validateAdminLogin,
@@ -40,7 +45,55 @@ const adminLoginLimiter = rateLimit({
   keyGenerator: (req) => ipKeyGenerator(req.ip),
 });
 
+const forgotPasswordIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many attempts. Please try again later.' },
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+
+const forgotPasswordLicenseLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many attempts. Please try again later.' },
+  keyGenerator: (req) => {
+    const licenseNumber = String(req.body?.licenseNumber || '').trim().toLowerCase();
+    return licenseNumber ? `license:${licenseNumber}` : ipKeyGenerator(req.ip);
+  },
+});
+
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many attempts. Please try again later.' },
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+});
+
 router.post('/admin/login', adminLoginLimiter, validateAdminLogin, adminLogin);
+router.post(
+  '/hospital/forgot-password',
+  forgotPasswordIpLimiter,
+  forgotPasswordLicenseLimiter,
+  validateHospitalForgotPassword,
+  forgotHospitalPassword
+);
+router.get(
+  '/hospital/reset-password/validate',
+  resetPasswordLimiter,
+  validateHospitalResetToken
+);
+router.post(
+  '/hospital/reset-password',
+  resetPasswordLimiter,
+  validateHospitalResetPassword,
+  resetHospitalPassword
+);
 router.post('/hospital/send-code', sendCodeLimiter, validateHospitalSendCode, sendHospitalVerificationCode);
 router.post('/hospital/verify-code', validateHospitalVerifyCode, verifyHospitalVerificationCode);
 router.post('/register', validateRegister, register);

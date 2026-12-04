@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -120,6 +121,15 @@ export default function LoginForm() {
           {...registerField("password")}
         />
       </FormField>
+
+      <div className="text-right">
+        <Link
+          href="/hospital/forgot-password"
+          className="text-sm font-semibold text-green underline underline-offset-4 transition-colors duration-200 ease-out hover:text-green-70"
+        >
+          Forgot password?
+        </Link>
+      </div>
 
       <button
         type="submit"

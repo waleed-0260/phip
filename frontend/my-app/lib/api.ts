@@ -55,6 +55,17 @@ export type LoginInput = {
   password: string;
 };
 
+export type ForgotPasswordInput = {
+  licenseNumber: string;
+  email: string;
+};
+
+export type ResetPasswordInput = {
+  token: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
 export type StaffLoginInput = {
   role: Role;
   hospital_name: string;
@@ -294,6 +305,32 @@ export function verifyHospitalVerificationCode(
 
 export function login(input: LoginInput): Promise<AuthResponse> {
   return request<AuthResponse>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function forgotHospitalPassword(
+  input: ForgotPasswordInput,
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/auth/hospital/forgot-password", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function validateHospitalResetToken(
+  token: string,
+): Promise<{ valid: boolean }> {
+  return request<{ valid: boolean }>(
+    `/api/auth/hospital/reset-password/validate?token=${encodeURIComponent(token)}`,
+  );
+}
+
+export function resetHospitalPassword(
+  input: ResetPasswordInput,
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/auth/hospital/reset-password", {
     method: "POST",
     body: JSON.stringify(input),
   });
