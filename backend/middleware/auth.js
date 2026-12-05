@@ -60,6 +60,7 @@ async function protect(req, res, next) {
 
     next();
   } catch (err) {
+    console.error('AUTH FAIL:', err.message);
     return res.status(401).json({ message: 'Not authorized, invalid or expired token' });
   }
 }

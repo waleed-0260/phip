@@ -13,9 +13,11 @@
     "OTP_SECRET":"xccjb0rNAKiRLd8ghx0GZAOPNjRAnSVjCW5eO7a3aYE=",
     "DB_SSL": "true",
     "JWT_SECRET":"SgK22KTS0cFSZakIoJzXxEwE2SEPT40epYgiPPaxwjeLwSqZ1FDxZ9uWCAvSSC8P",
+    "JWT_EXPIRES_IN": "7d",
     "NODE_ENV": "production",
     "FRONTEND_URL": "http://localhost:3000",
     "ADMIN_URL": "https://phip-uzw4.vercel.app/",
-    "EMAIL_VERIFY_JWT_SECRET":"7o8tf2yQExiN4Gq4IcXy+oETQinoyg9FOXqWMyJcHiQ="
+    "EMAIL_VERIFY_JWT_SECRET":"7o8tf2yQExiN4Gq4IcXy+oETQinoyg9FOXqWMyJcHiQ=",
+    "PATIENT_ID_HMAC_SECRET":"@##Hhih^&^Hhs^bs"
   }
 }
