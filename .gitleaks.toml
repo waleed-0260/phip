@@ -1,0 +1,13 @@
+title = "PHIP secret scanning"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Non-secret example/config files and dependency lockfiles"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)pnpm-lock\.yaml$''',
+  '''(^|/)yarn\.lock$''',
+]

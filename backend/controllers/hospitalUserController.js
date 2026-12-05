@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const auditModel = require('../models/auditModel');
 const hospitalUserModel = require('../models/hospitalUserModel');
 const { ROLES, ROLE_LIST, isRole } = require('../constants/roles');

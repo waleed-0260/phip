@@ -3,6 +3,7 @@ const recordModel = require('../models/recordModel');
 const patientModel = require('../models/patientModel');
 const prescriptionModel = require('../models/prescriptionModel');
 const auditModel = require('../models/auditModel');
+const { can } = require('../constants/permissions');
 
 const RECORD_STATUSES = ['active', 'pending', 'archived'];
 
@@ -42,6 +43,8 @@ async function recordAudit(data) {
 async function getDashboard(req, res, next) {
   try {
     const hospitalId = req.hospital.id;
+    const canReadRecords = can(req.role, 'record:read');
+    const canReadAudit = can(req.role, 'audit:read');
 
     const [
       recordStats,
@@ -54,13 +57,15 @@ async function getDashboard(req, res, next) {
       recordModel.getStats(hospitalId),
       patientModel.countLinkedPatients(hospitalId, { includeShared: false }),
       prescriptionModel.countByHospital(hospitalId),
-      recordModel.listByHospital(hospitalId, { limit: 5 }),
+      canReadRecords
+        ? recordModel.listByHospital(hospitalId, { limit: 5 })
+        : Promise.resolve([]),
       patientModel.listLinkedPatients(hospitalId, {
         limit: 5,
         orderBy: 'created',
         includeShared: false,
       }),
-      auditModel.listByHospital(hospitalId, { limit: 5 }),
+      canReadAudit ? auditModel.listByHospital(hospitalId, { limit: 5 }) : Promise.resolve([]),
     ]);
 
     return res.status(200).json({

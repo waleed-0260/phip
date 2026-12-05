@@ -1,6 +1,6 @@
 require('dotenv').config();
 
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const pool = require('../config/db');
 const { HOSPITAL_STATUS } = require('../constants/hospitalStatus');
@@ -8,12 +8,33 @@ const { ROLES } = require('../constants/roles');
 
 const SALT_ROUNDS = 12;
 
+const KNOWN_WEAK_PASSWORDS = new Set([
+  'admin12345!',
+  'password123!',
+  'password',
+  'changeme',
+  'change-me',
+  'admin',
+]);
+
 function requiredEnv(name) {
   const value = String(process.env[name] || '').trim();
   if (!value) {
     throw new Error(`${name} is required`);
   }
   return value;
+}
+
+function assertStrongPassword(password) {
+  if (password.length < 12) {
+    throw new Error('ADMIN_PASSWORD must be at least 12 characters long');
+  }
+  if (password.length > 72) {
+    throw new Error('ADMIN_PASSWORD must be at most 72 bytes (bcrypt limit)');
+  }
+  if (KNOWN_WEAK_PASSWORDS.has(password.toLowerCase())) {
+    throw new Error('ADMIN_PASSWORD must not be a known default or weak password');
+  }
 }
 
 async function ensureHospital(client, { name, licenseNumber }) {
@@ -70,9 +91,10 @@ async function upsertAdminUser(client, { hospital, name, email, passwordHash }) 
            password_hash = $5,
            role = $6,
            status = 'active',
+           is_platform_admin = TRUE,
            updated_at = NOW()
        WHERE id = $1
-       RETURNING id, email, role, hospital_id`,
+       RETURNING id, email, role, hospital_id, is_platform_admin`,
       [existing.rows[0].id, hospital.id, hospital.name, name, passwordHash, ROLES.ADMIN]
     );
     return rows[0];
@@ -80,9 +102,9 @@ async function upsertAdminUser(client, { hospital, name, email, passwordHash }) 
 
   const { rows } = await client.query(
     `INSERT INTO hospital_users
-       (hospital_id, hospital_name, name, email, password_hash, role, status)
-     VALUES ($1, $2, $3, $4, $5, $6, 'active')
-     RETURNING id, email, role, hospital_id`,
+       (hospital_id, hospital_name, name, email, password_hash, role, status, is_platform_admin)
+     VALUES ($1, $2, $3, $4, $5, $6, 'active', TRUE)
+     RETURNING id, email, role, hospital_id, is_platform_admin`,
     [hospital.id, hospital.name, name, email, passwordHash, ROLES.ADMIN]
   );
 
@@ -100,9 +122,7 @@ async function main() {
     process.env.ADMIN_HOSPITAL_LICENSE || 'PHIP-ADMIN-001'
   ).trim();
 
-  if (password.length < 8) {
-    throw new Error('ADMIN_PASSWORD must be at least 8 characters long');
-  }
+  assertStrongPassword(password);
 
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
   const client = await pool.connect();
@@ -126,7 +146,6 @@ async function main() {
 
     console.log('Admin account ready.');
     console.log(`  Email:    ${email}`);
-    console.log(`  Password: ${password}`);
     console.log(`  Role:     ${admin.role}`);
     console.log(`  Hospital: ${hospital.name} (id ${hospital.id})`);
   } catch (err) {

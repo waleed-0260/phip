@@ -34,6 +34,10 @@ yarn-error.log*
 .env*
 !.env.example
 
+# local database dumps (may contain PHI and password hashes)
+*.sql
+!init/*.sql
+
 # vercel
 .vercel
 

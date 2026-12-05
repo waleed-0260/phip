@@ -1,4 +1,5 @@
 const express = require('express');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { protect } = require('../middleware/auth');
 const { authorizeHospital } = require('../middleware/authorizeHospital');
 const { requirePermission } = require('../middleware/requirePermission');
@@ -7,9 +8,24 @@ const prescriptionController = require('../controllers/prescriptionController');
 
 const router = express.Router({ mergeParams: true });
 
+const patientCreateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many patient submissions. Please try again shortly.' },
+  keyGenerator: (req) =>
+    req.hospital ? `patient-create:${req.hospital.id}` : ipKeyGenerator(req.ip),
+});
+
 router.use(protect, authorizeHospital);
 
-router.post('/patients', requirePermission('patient:write'), patientController.createOrLinkPatient);
+router.post(
+  '/patients',
+  patientCreateLimiter,
+  requirePermission('patient:write'),
+  patientController.createOrLinkPatient
+);
 router.get('/patients', requirePermission('patient:read'), patientController.listPatients);
 router.get('/patients/:patientId', requirePermission('patient:read'), patientController.getPatient);
 router.patch('/patients/:patientId', requirePermission('patient:write'), patientController.updatePatient);

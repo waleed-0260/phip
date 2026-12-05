@@ -6,7 +6,7 @@ import type {
   HospitalStatus,
 } from "./types";
 
-export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "https://phip-api.muhammadwaleedahsan43.workers.dev/").replace(
   /\/+$/,
   ""
 );

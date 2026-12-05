@@ -84,7 +84,6 @@ async function requireLinkedPatient(req, res, patientId) {
 
 async function createBulk(req, res, next) {
   try {
-    console.log('DEBUG createBulk start', req.body);
     const patientId = parsePatientId(req, res);
     if (!patientId) {
       return undefined;
@@ -99,7 +98,6 @@ async function createBulk(req, res, next) {
     }
 
     const reason = parseReason(req);
-    console.log('DEBUG before insert', patientId, staffId, reason);
     const batchId = randomUUID();
     const created = await shareRequestModel.createBulk(
       patientId,
@@ -112,7 +110,6 @@ async function createBulk(req, res, next) {
       patientId,
       req.hospital.id
     );
-    console.log('DEBUG after insert', created.length, totalOtherHospitals.length);
 
     for (const request of created) {
       await recordShareEvent({

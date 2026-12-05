@@ -1,11 +1,11 @@
 const express = require('express');
 const { protect } = require('../middleware/auth');
-const { authorize } = require('../middleware/authorizeRole');
+const { requirePlatformAdmin } = require('../middleware/authorizeRole');
 const adminHospitalController = require('../controllers/adminHospitalController');
 
 const router = express.Router();
 
-router.use(protect, authorize('admin'));
+router.use(protect, requirePlatformAdmin);
 
 router.get('/hospitals', adminHospitalController.listHospitals);
 router.get('/hospitals/:hospitalId', adminHospitalController.getHospital);

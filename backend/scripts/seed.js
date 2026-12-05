@@ -1,11 +1,26 @@
 require('dotenv').config();
 
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const pool = require('../config/db');
 
-const DEMO_PASSWORD = 'Password123!';
 const SALT_ROUNDS = 12;
+
+function requireDemoPassword() {
+  const password = String(process.env.DEMO_HOSPITAL_PASSWORD || '');
+  if (!password) {
+    throw new Error(
+      'DEMO_HOSPITAL_PASSWORD must be set to seed demo hospitals (no default password)'
+    );
+  }
+  if (password.length < 12) {
+    throw new Error('DEMO_HOSPITAL_PASSWORD must be at least 12 characters long');
+  }
+  if (password.toLowerCase() === 'password123!') {
+    throw new Error('DEMO_HOSPITAL_PASSWORD must not be the previously published demo password');
+  }
+  return password;
+}
 
 const HOSPITALS = [
   {
@@ -747,7 +762,7 @@ async function ensureAuditEvent(client, event, hospitalId) {
 }
 
 async function main() {
-  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, SALT_ROUNDS);
+  const passwordHash = await bcrypt.hash(requireDemoPassword(), SALT_ROUNDS);
   const client = await pool.connect();
 
   try {
@@ -837,7 +852,7 @@ async function main() {
     console.log(`Prescriptions created this run: ${prescriptionCount}`);
     console.log(`Audit events created this run: ${auditCount}`);
     console.log('');
-    console.log(`Demo login password for all hospitals: ${DEMO_PASSWORD}`);
+    console.log('Demo hospitals use the password supplied in DEMO_HOSPITAL_PASSWORD.');
     for (const hospital of HOSPITALS) {
       console.log(`  ${hospital.licenseNumber} -> ${hospital.name}`);
     }

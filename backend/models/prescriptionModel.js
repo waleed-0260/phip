@@ -136,7 +136,11 @@ const ACCESSIBLE_CONDITIONS = `
   AND p.deleted_at IS NULL
   AND (
     p.hospital_id = $2
-    OR p.hospital_id IN (${shareRequestModel.activePartnerHospitalsSql('$2')})
+    OR ${shareRequestModel.hasActiveShareSql({
+      currentHospital: '$2',
+      patient: 'p.patient_id',
+      ownerHospital: 'p.hospital_id',
+    })}
   )
 `;
 
@@ -183,7 +187,11 @@ async function findAccessibleById(id, hospitalId) {
       WHERE p.id = $1 AND p.deleted_at IS NULL
         AND (
           p.hospital_id = $2
-          OR p.hospital_id IN (${shareRequestModel.activePartnerHospitalsSql('$2')})
+          OR ${shareRequestModel.hasActiveShareSql({
+            currentHospital: '$2',
+            patient: 'p.patient_id',
+            ownerHospital: 'p.hospital_id',
+          })}
         )`,
     [id, hospitalId]
   );

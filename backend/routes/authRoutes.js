@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const {
@@ -26,14 +27,33 @@ const { protect } = require('../middleware/auth');
 
 const router = express.Router();
 
+function accountKey(prefix, value) {
+  const normalized = String(value || '').trim().toLowerCase();
+  return normalized ? `${prefix}:${normalized}` : null;
+}
+
+function ipKey(req) {
+  return ipKeyGenerator(req.ip);
+}
+
+// Reset tokens are 256-bit random values, so key by a hash of the token instead of
+// a client IP (which the BFF can no longer forward reliably). This avoids turning
+// one attacker's invalid attempts into a global lockout for every user.
+function resetTokenKey(req) {
+  const token = String(req.query?.token || req.body?.token || '').trim();
+  if (!token) {
+    return null;
+  }
+  return `reset:${crypto.createHash('sha256').update(token).digest('hex')}`;
+}
+
 const sendCodeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many code requests. Please try again in 15 minutes.' },
-    keyGenerator: (req) => ipKeyGenerator(req.ip),
-
+  keyGenerator: (req) => accountKey('otp', req.body?.email) || ipKey(req),
 });
 
 const adminLoginLimiter = rateLimit({
@@ -42,16 +62,19 @@ const adminLoginLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  keyGenerator: (req) => accountKey('admin-login', req.body?.email) || ipKey(req),
 });
 
-const forgotPasswordIpLimiter = rateLimit({
+const forgotPasswordAccountLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many attempts. Please try again later.' },
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  keyGenerator: (req) =>
+    accountKey('forgot', req.body?.email) ||
+    accountKey('forgot-license', req.body?.licenseNumber) ||
+    'forgot:unidentified',
 });
 
 const forgotPasswordLicenseLimiter = rateLimit({
@@ -72,13 +95,49 @@ const resetPasswordLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { message: 'Too many attempts. Please try again later.' },
-  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  keyGenerator: (req) => resetTokenKey(req) || 'reset:unidentified',
+});
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
+  keyGenerator: (req) => accountKey('login', req.body?.licenseNumber) || ipKey(req),
+});
+
+const staffLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
+  keyGenerator: (req) => accountKey('staff-login', req.body?.email) || ipKey(req),
+});
+
+const registerLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many registration attempts. Please try again in 15 minutes.' },
+  keyGenerator: (req) => accountKey('register', req.body?.email) || ipKey(req),
+});
+
+const verifyCodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many verification attempts. Please try again in 15 minutes.' },
+  keyGenerator: (req) => accountKey('verify', req.body?.email) || ipKey(req),
 });
 
 router.post('/admin/login', adminLoginLimiter, validateAdminLogin, adminLogin);
 router.post(
   '/hospital/forgot-password',
-  forgotPasswordIpLimiter,
+  forgotPasswordAccountLimiter,
   forgotPasswordLicenseLimiter,
   validateHospitalForgotPassword,
   forgotHospitalPassword
@@ -95,10 +154,15 @@ router.post(
   resetHospitalPassword
 );
 router.post('/hospital/send-code', sendCodeLimiter, validateHospitalSendCode, sendHospitalVerificationCode);
-router.post('/hospital/verify-code', validateHospitalVerifyCode, verifyHospitalVerificationCode);
-router.post('/register', validateRegister, register);
-router.post('/login', validateLogin, login);
-router.post('/staff/login', validateStaffLogin, staffLogin);
+router.post(
+  '/hospital/verify-code',
+  verifyCodeLimiter,
+  validateHospitalVerifyCode,
+  verifyHospitalVerificationCode
+);
+router.post('/register', registerLimiter, validateRegister, register);
+router.post('/login', loginLimiter, validateLogin, login);
+router.post('/staff/login', staffLoginLimiter, validateStaffLogin, staffLogin);
 router.get('/me', protect, me);
 
 module.exports = router;

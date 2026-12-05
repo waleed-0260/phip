@@ -27,6 +27,13 @@ const LINK_UPDATABLE_FIELDS = {
   last_visit_at: 'last_visit_at',
 };
 
+function normalizeName(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
 function mapLinkedRow(row) {
   if (!row) {
     return null;
@@ -86,7 +93,11 @@ async function getLinkedPatient(hospitalId, patientId) {
 }
 
 async function getAccessiblePatient(hospitalId, patientId) {
-  const partners = shareRequestModel.activePartnerHospitalsSql('$1');
+  const sharedAccess = shareRequestModel.hasActiveShareSql({
+    currentHospital: '$1',
+    patient: '$2',
+    ownerHospital: 'hp.hospital_id',
+  });
   const { rows } = await pool.query(
     `SELECT
        p.id, p.phip_id, p.national_id_type, p.full_name, p.father_or_guardian,
@@ -101,7 +112,7 @@ async function getAccessiblePatient(hospitalId, patientId) {
      JOIN patients p ON p.id = hp.patient_id
      LEFT JOIN hospitals ch ON ch.id = p.created_by_hospital_id
      WHERE hp.patient_id = $2 AND hp.status <> 'revoked'
-       AND (hp.hospital_id = $1 OR hp.hospital_id IN (${partners}))
+       AND (hp.hospital_id = $1 OR ${sharedAccess})
      ORDER BY (hp.hospital_id = $1) DESC, hp.hospital_id ASC
      LIMIT 1`,
     [hospitalId, patientId]
@@ -161,7 +172,8 @@ async function registerOrLink(client, data) {
 
   if (!patient) {
     const existing = await client.query(
-      `SELECT ${PATIENT_COLUMNS}
+      `SELECT ${PATIENT_COLUMNS},
+              to_char(date_of_birth, 'YYYY-MM-DD') AS date_of_birth_text
        FROM patients
        WHERE national_id_type = $1 AND national_id_hash = $2`,
       [nationalIdType, nationalIdHash]
@@ -171,23 +183,50 @@ async function registerOrLink(client, data) {
 
   const relationType = patient.created_by_hospital_id === hospitalId ? 'registered' : 'treating';
 
-  const insertLink = await client.query(
-    `INSERT INTO hospital_patients (hospital_id, patient_id, local_mrn, relation_type)
-     VALUES ($1, $2, $3, $4)
-     ON CONFLICT (hospital_id, patient_id) DO NOTHING
-     RETURNING ${LINK_COLUMNS}`,
-    [hospitalId, patient.id, localMrn, relationType]
+  const existingLink = await client.query(
+    `SELECT ${LINK_COLUMNS}
+     FROM hospital_patients
+     WHERE hospital_id = $1 AND patient_id = $2`,
+    [hospitalId, patient.id]
   );
 
-  let link = insertLink.rows[0] || null;
+  let link = existingLink.rows[0] || null;
+
   if (!link) {
-    const existingLink = await client.query(
-      `SELECT ${LINK_COLUMNS}
-       FROM hospital_patients
-       WHERE hospital_id = $1 AND patient_id = $2`,
-      [hospitalId, patient.id]
+    // Linking an existing national identity requires the submitted demographics to
+    // match. This raises CNIC-only enumeration from a single guess to three data
+    // points and avoids silently binding a hospital to a stranger's record.
+    if (alreadyExisted) {
+      const sameName = normalizeName(patient.full_name) === normalizeName(fullName);
+      const sameDob = String(patient.date_of_birth_text || '') === String(dateOfBirth || '');
+      const sameGender = !patient.gender || !gender || patient.gender === gender;
+
+      if (!sameName || !sameDob || !sameGender) {
+        const err = new Error('Patient details could not be verified');
+        err.statusCode = 409;
+        err.code = 'PATIENT_LINK_VERIFICATION_FAILED';
+        throw err;
+      }
+    }
+
+    const insertLink = await client.query(
+      `INSERT INTO hospital_patients (hospital_id, patient_id, local_mrn, relation_type)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (hospital_id, patient_id) DO NOTHING
+       RETURNING ${LINK_COLUMNS}`,
+      [hospitalId, patient.id, localMrn, relationType]
     );
-    link = existingLink.rows[0];
+
+    link = insertLink.rows[0] || null;
+    if (!link) {
+      const racedLink = await client.query(
+        `SELECT ${LINK_COLUMNS}
+         FROM hospital_patients
+         WHERE hospital_id = $1 AND patient_id = $2`,
+        [hospitalId, patient.id]
+      );
+      link = racedLink.rows[0];
+    }
   }
 
   return { patient, link, alreadyExisted };
@@ -198,9 +237,13 @@ function buildListConditions(hospitalId, { search, status, includeShared = true 
   const values = [hospitalId];
 
   if (includeShared) {
-    const partners = shareRequestModel.activePartnerHospitalsSql('$1');
+    const sharedAccess = shareRequestModel.hasActiveShareSql({
+      currentHospital: '$1',
+      patient: 'hp.patient_id',
+      ownerHospital: 'hp.hospital_id',
+    });
     conditions.push(`(hp.hospital_id = $1 OR (
-      hp.hospital_id IN (${partners})
+      ${sharedAccess}
       AND NOT EXISTS (
         SELECT 1
         FROM hospital_patients own

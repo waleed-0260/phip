@@ -7,13 +7,7 @@ export async function POST(request: NextRequest) {
       "/api/auth/hospital/reset-password",
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-forwarded-for":
-            request.headers.get("x-forwarded-for") ??
-            request.headers.get("x-real-ip") ??
-            "",
-        },
+        headers: { "Content-Type": "application/json" },
         body: await request.text(),
       },
     );

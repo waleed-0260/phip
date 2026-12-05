@@ -38,4 +38,19 @@ function authorize(...roles) {
   };
 }
 
-module.exports = { requireAdminOrBootstrap, authorize };
+// A platform admin is a staff-backed admin explicitly marked as such. Hospital
+// administrators are also role 'admin', so role alone is never sufficient.
+async function requirePlatformAdmin(req, res, next) {
+  try {
+    if (req.staff && req.role === 'admin' && req.staff.is_platform_admin === true) {
+      return next();
+    }
+
+    await recordDenial(req, 'platform:admin');
+    return res.status(403).json({ message: 'Forbidden: platform admin required' });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { requireAdminOrBootstrap, authorize, requirePlatformAdmin };

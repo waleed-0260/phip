@@ -1,5 +1,5 @@
 require('dotenv').config();
-
+// const {httpServerHandler} = require("cloudflare:node")
 const express = require('express');
 const cors = require('cors');
 
@@ -14,17 +14,30 @@ const shareRequestRoutes = require('./routes/shareRequestRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const isProduction = process.env.NODE_ENV === 'production';
 
 app.set('trust proxy', 1);
+
+if (isProduction) {
+  if (!process.env.FRONTEND_URL || !process.env.ADMIN_URL) {
+    throw new Error('FRONTEND_URL and ADMIN_URL must be configured in production');
+  }
+  if (String(process.env.JWT_SECRET || '').length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters in production');
+  }
+}
 
 const allowedOrigins = [process.env.FRONTEND_URL, process.env.ADMIN_URL]
   .filter(Boolean)
   .map((origin) => origin.replace(/\/$/, ''));
 
+// Only fall open to any origin for explicit non-production local development.
+const allowAllOrigins = !isProduction && allowedOrigins.length === 0;
+
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+      if (!origin || allowAllOrigins || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));
@@ -61,3 +74,5 @@ app.use((err, req, res, next) => {
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
+module.exports =  app;
+// export default httpServerHandler({ port: `${PORT}` });

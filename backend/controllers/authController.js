@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const hospitalModel = require('../models/hospitalModel');
 const hospitalUserModel = require('../models/hospitalUserModel');
@@ -57,7 +57,7 @@ async function sendHospitalVerificationCode(req, res, next) {
       return res.status(409).json({ message: 'This email is already registered' });
     }
 
-    const result = requestOtp(email);
+    const result = await requestOtp(email);
     if (!result.ok) {
       return res.status(429).json({
         message: 'Please wait before requesting another code',
@@ -85,7 +85,7 @@ async function verifyHospitalVerificationCode(req, res, next) {
       return res.status(400).json({ message: 'Verification code must be 6 digits' });
     }
 
-    const result = verifyOtp(email, code);
+    const result = await verifyOtp(email, code);
     if (result.status === 'expired') {
       return res.status(400).json({ message: 'Verification code expired. Request a new code.' });
     }

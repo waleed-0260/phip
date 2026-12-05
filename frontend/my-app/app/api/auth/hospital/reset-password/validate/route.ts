@@ -6,14 +6,7 @@ export async function GET(request: NextRequest) {
     const token = request.nextUrl.searchParams.get("token") ?? "";
     const response = await backendFetchWithRetry(
       `/api/auth/hospital/reset-password/validate?token=${encodeURIComponent(token)}`,
-      {
-        headers: {
-          "x-forwarded-for":
-            request.headers.get("x-forwarded-for") ??
-            request.headers.get("x-real-ip") ??
-            "",
-        },
-      },
+      {},
     );
 
     const data = await response.json().catch(() => ({}));

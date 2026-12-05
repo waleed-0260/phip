@@ -6,15 +6,21 @@ const REQUEST_COLUMNS = `
   response_note, consent_note, expires_at
 `;
 
-function activePartnerHospitalsSql(placeholder) {
+// Directional, per-patient access predicate. A hospital may read a record only when
+// it is the requesting hospital, the issuing hospital is the owner, and a live
+// approved grant exists for THAT patient. Never derive access from a hospital pair.
+function hasActiveShareSql({ currentHospital, patient, ownerHospital }) {
   return `
-    SELECT DISTINCT CASE
-      WHEN r.requesting_hospital_id = ${placeholder} THEN r.owner_hospital_id
-      ELSE r.requesting_hospital_id
-    END AS hospital_id
-    FROM data_share_requests r
-    WHERE (r.requesting_hospital_id = ${placeholder} OR r.owner_hospital_id = ${placeholder})
-      AND r.status = 'approved' AND r.expires_at > NOW()
+    EXISTS (
+      SELECT 1
+      FROM data_share_requests r
+      WHERE r.requesting_hospital_id = ${currentHospital}
+        AND r.owner_hospital_id = ${ownerHospital}
+        AND r.patient_id = ${patient}
+        AND r.scope = 'prescriptions'
+        AND r.status = 'approved'
+        AND r.expires_at > NOW()
+    )
   `;
 }
 
@@ -329,7 +335,7 @@ async function findActiveGrantBetweenHospitals(hospitalA, hospitalB) {
 
 module.exports = {
   REQUEST_COLUMNS,
-  activePartnerHospitalsSql,
+  hasActiveShareSql,
   findLink,
   listOtherHospitals,
   createBulk,

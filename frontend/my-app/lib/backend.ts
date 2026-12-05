@@ -1,7 +1,7 @@
 const apiUrl = (
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:5000"
+  "https://phip-api.muhammadwaleedahsan43.workers.dev/"
 ).replace(/\/$/, "");
 
 export function backendFetch(

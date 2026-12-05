@@ -308,24 +308,27 @@ Hospitals are gated by an approval status stored on `hospitals.status`:
 
 ### Platform admin identity (important)
 
-The `admin` role on `hospital_users` is not a platform admin by itself. A **platform admin** is a
-staff-backed admin: `protect` must have loaded `req.staff` **and** `req.role === 'admin'`.
+The `admin` role on `hospital_users` is not a platform admin by itself, because every hospital
+has an `admin` staff account. A **platform admin** is a staff-backed admin explicitly marked with
+`hospital_users.is_platform_admin = TRUE`: `protect` must have loaded `req.staff`,
+`req.role === 'admin'`, **and** `req.staff.is_platform_admin === true`.
 
 Owner logins (no `staffId`) set `req.role = 'admin'` for bootstrap reasons; they have
-`req.staff === null` and are therefore **not** platform admins. This prevents any hospital owner
-from calling the admin API. `middleware/authorizeRole.js` `authorize(...roles)` enforces this:
+`req.staff === null` and are therefore **not** platform admins. `middleware/authorizeRole.js`
+`requirePlatformAdmin` enforces this:
 
 ```js
-req.staff && allowed.includes(req.role)
+req.staff && req.role === 'admin' && req.staff.is_platform_admin === true
 ```
 
 The first platform admin is created by `npm run db:create-admin` (see `scripts/createAdmin.js`),
 which provisions an approved admin hospital and an admin `hospital_users` row from
-`ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`.
+`ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`, and sets `is_platform_admin = TRUE`. Run
+`npm run db:init` first to apply migration `007_platform_admin.sql`.
 
 ### Admin endpoints
 
-All routes require `protect` + `authorize('admin')`:
+All routes require `protect` + `requirePlatformAdmin`:
 
 | Method | Path | Purpose |
 |---|---|---|

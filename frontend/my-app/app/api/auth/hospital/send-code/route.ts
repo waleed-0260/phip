@@ -5,13 +5,7 @@ export async function POST(request: NextRequest) {
   try {
     const response = await backendFetchWithRetry("/api/auth/hospital/send-code", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-forwarded-for":
-          request.headers.get("x-forwarded-for") ??
-          request.headers.get("x-real-ip") ??
-          "",
-      },
+      headers: { "Content-Type": "application/json" },
       body: await request.text(),
     });
 

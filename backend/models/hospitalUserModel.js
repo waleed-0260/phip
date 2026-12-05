@@ -34,6 +34,7 @@ async function findAdminByEmail(email) {
      WHERE LOWER(email) = LOWER($1)
        AND role = 'admin'
        AND status = 'active'
+       AND is_platform_admin = TRUE
      LIMIT 1`,
     [email]
   );
@@ -48,6 +49,7 @@ async function findByLogin({ email, hospitalName, role }) {
      WHERE LOWER(email) = LOWER($1)
        AND LOWER(hospital_name) = LOWER($2)
        AND role = $3
+       AND status = 'active'
      LIMIT 1`,
     [email, hospitalName, role]
   );
@@ -57,7 +59,7 @@ async function findByLogin({ email, hospitalName, role }) {
 
 async function findByIdForHospital(id, hospitalId) {
   const { rows } = await pool.query(
-    `SELECT ${PUBLIC_COLUMNS}
+    `SELECT ${PUBLIC_COLUMNS}, is_platform_admin
      FROM hospital_users
      WHERE id = $1 AND hospital_id = $2 AND status = 'active'`,
     [id, hospitalId]
