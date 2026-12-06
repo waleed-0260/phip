@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import PageHeader from "@/components/dashboard/PageHeader";
 import ShareRequestsBoard from "@/components/sharing/ShareRequestsBoard";
+import HospitalConnectionsBoard from "@/components/sharing/HospitalConnectionsBoard";
 import { requirePermission } from "@/lib/auth/require";
 import { can } from "@/lib/permissions";
 
@@ -15,8 +16,11 @@ export default async function ShareRequestsPage() {
     <div>
       <PageHeader
         title="Share Requests"
-        description="Review requests to share prescriptions with other hospitals and track your own."
+        description="Manage approved hospital connections and individual patient sharing."
       />
+      {can(session.role, "share:manage") ? (
+        <div className="mt-6"><HospitalConnectionsBoard /></div>
+      ) : null}
       <div className="mt-6">
         <ShareRequestsBoard canManage={can(session.role, "share:manage")} />
       </div>

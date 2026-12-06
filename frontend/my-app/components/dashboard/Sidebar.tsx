@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Logo from "@/components/Logo";
-import { getIncomingShareRequestCount, logout } from "@/lib/api";
+import { getIncomingShareRequestCount, getPendingHospitalConnectionCount, logout } from "@/lib/api";
 import { clearAuth } from "@/lib/auth";
 import { can, type Permission, type Role } from "@/lib/permissions";
 import { subscribeToShareChanges } from "@/lib/sharing";
@@ -111,9 +111,12 @@ export default function Sidebar({
       }
       inFlight = true;
       try {
-        const data = await getIncomingShareRequestCount("pending");
+        const [data, hospitalData] = await Promise.all([
+          getIncomingShareRequestCount("pending"),
+          getPendingHospitalConnectionCount(),
+        ]);
         if (active) {
-          setPendingShares(data.total);
+          setPendingShares(data.total + hospitalData.total);
         }
       } catch {
         if (active) {

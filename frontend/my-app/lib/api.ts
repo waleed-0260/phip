@@ -598,3 +598,30 @@ export function getPatientPrescriptions(patientId: string): Promise<{
     total: data.total,
   }));
 }
+
+export type HospitalConnection = {
+  id: number;
+  requesting_hospital_id: number;
+  receiving_hospital_id: number;
+  requesting_hospital_name: string;
+  receiving_hospital_name: string;
+  other_hospital_name: string;
+  status: "pending" | "approved" | "rejected" | "revoked";
+  requested_at: string;
+  responded_at: string | null;
+};
+export function getHospitalConnections(
+  direction: "incoming" | "outgoing" | "all",
+  status?: string
+): Promise<{ requests: HospitalConnection[]; total: number }> {
+  const endpoint = direction === "all"
+    ? "/hospital-connections" : `/hospital-share-requests/${direction}`;
+  return request(hospitalPath(`${endpoint}${status ? `?status=${encodeURIComponent(status)}` : ""}`));
+}
+export function getPendingHospitalConnectionCount(): Promise<{ total: number }> {
+  return request(hospitalPath("/hospital-share-requests/incoming/count"));
+}
+export function changeHospitalConnection(id: number, action: "approve" | "reject" | "revoke" | "request"):
+  Promise<{ message: string; connection: HospitalConnection }> {
+  return request(hospitalPath(`/hospital-connections/${id}/${action}`), { method: "POST" });
+}

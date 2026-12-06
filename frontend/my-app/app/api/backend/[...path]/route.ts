@@ -27,6 +27,9 @@ function permissionFor(path: string[], method: string): Permission | null {
     case "roles":
     case "users":
       return "roles:manage";
+    case "hospital-connections":
+    case "hospital-share-requests":
+      return "share:manage";
     case "share-requests": {
       const rest = path.slice(3);
       const ownerAction = rest.includes("approve") || rest.includes("reject") || rest.includes("revoke");
