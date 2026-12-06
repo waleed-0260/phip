@@ -64,7 +64,7 @@ CREATE INDEX IF NOT EXISTS idx_hospital_patients_patient ON hospital_patients (p
 CREATE TABLE IF NOT EXISTS hospital_users (
   id            SERIAL PRIMARY KEY,
   hospital_id   INTEGER NOT NULL REFERENCES hospitals(id) ON DELETE CASCADE,
-  hospital_name VARCHAR(255) NOT NULL REFERENCES hospitals(name) ON DELETE CASCADE,  
+  hospital_name VARCHAR(255) NOT NULL,  
   name          VARCHAR(255) NOT NULL,
   email         VARCHAR(255) NOT NULL,
   password_hash TEXT NOT NULL,
