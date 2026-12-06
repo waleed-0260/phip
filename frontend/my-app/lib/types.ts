@@ -137,6 +137,7 @@ export type ApiPatientDetail = {
   counts: { records: number; prescriptions: number };
   isShared?: boolean;
   readOnly?: boolean;
+  canWriteSharedRecords?: boolean;
   sourceHospitalId?: number | null;
   sourceHospitalName?: string | null;
 };

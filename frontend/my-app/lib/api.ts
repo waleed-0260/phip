@@ -625,3 +625,33 @@ export function changeHospitalConnection(id: number, action: "approve" | "reject
   Promise<{ message: string; connection: HospitalConnection }> {
   return request(hospitalPath(`/hospital-connections/${id}/${action}`), { method: "POST" });
 }
+
+export type ClinicalRecordVersion = {
+  previous_version: number;
+  previous_record: { description?: string | null; [key: string]: unknown };
+  modified_by_hospital_id: number | null;
+  modified_by_staff_id: number | null;
+  modified_at: string;
+};
+export function createPatientRecord(patientId: string, input: {
+  record_type: string; description: string; status: string;
+  details: Record<string, unknown>;
+}): Promise<{ record: { id: number } }> {
+  return request(hospitalPath(`/patients/${encodeURIComponent(patientId)}/records`),
+    { method: "POST", body: JSON.stringify(input) });
+}
+export function updateClinicalRecord(
+  patientId: string, recordId: number,
+  input: { status: string; description: string }
+): Promise<{ record: { id: number }; message?: string }> {
+  const path = patientId
+    ? `/patients/${encodeURIComponent(patientId)}/records/${recordId}`
+    : `/records/${recordId}`;
+  return request(hospitalPath(path), { method: "PATCH", body: JSON.stringify(input) });
+}
+export function getClinicalRecordVersions(patientId: string, recordId: number):
+  Promise<{ versions: ClinicalRecordVersion[] }> {
+  return request(hospitalPath(
+    `/patients/${encodeURIComponent(patientId)}/records/${recordId}/versions`
+  ));
+}

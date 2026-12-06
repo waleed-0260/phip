@@ -4,12 +4,10 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import ButtonLink from "@/components/ButtonLink";
 import Card from "@/components/dashboard/Card";
-import DemoButton from "@/components/dashboard/DemoButton";
-import DemoForm from "@/components/dashboard/DemoForm";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import FormField, { inputClass } from "@/components/FormField";
+import RecordEditor from "@/components/forms/RecordEditor";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDateTime } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -136,40 +134,7 @@ export default async function RecordPage({
         </div>
 
         <div className="space-y-6">
-          {canWriteRecord ? (
-          <>
-          <Card title="Update record" description="Change the record status.">
-            <DemoForm
-              submitLabel="Update record"
-              cancelHref={`/dashboard/records/${record.id}`}
-            >
-              <FormField id="status" label="Status">
-                <select
-                  id="status"
-                  name="status"
-                  className={inputClass}
-                  defaultValue={record.status}
-                >
-                  <option value="active">Active</option>
-                  <option value="pending">Pending</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </FormField>
-            </DemoForm>
-          </Card>
-
-          <Card
-            title="Record actions"
-            description="Deleting a hospital record is permanent."
-          >
-            <DemoButton
-              label="Delete record"
-              variant="outline"
-              message="Preview only — no record was deleted."
-            />
-          </Card>
-          </>
-          ) : null}
+          <RecordEditor record={record} canWrite={canWriteRecord} />
         </div>
       </div>
     </div>

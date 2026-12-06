@@ -287,6 +287,7 @@ export async function getPatient(patientId: string): Promise<{
   counts: { records: number; prescriptions: number };
   isShared?: boolean;
   readOnly?: boolean;
+  canWriteSharedRecords?: boolean;
   sourceHospitalId?: number | null;
   sourceHospitalName?: string | null;
 } | null> {
@@ -304,6 +305,7 @@ export async function getPatient(patientId: string): Promise<{
     counts: detail.counts ?? { records: 0, prescriptions: 0 },
     isShared: detail.isShared ?? Boolean(detail.patient.is_shared),
     readOnly: detail.readOnly ?? Boolean(detail.patient.is_shared),
+    canWriteSharedRecords: detail.canWriteSharedRecords ?? false,
     sourceHospitalId: detail.sourceHospitalId ?? detail.patient.source_hospital_id ?? null,
     sourceHospitalName: detail.sourceHospitalName ?? detail.patient.source_hospital_name ?? null,
   };

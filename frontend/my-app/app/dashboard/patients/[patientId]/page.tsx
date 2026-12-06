@@ -36,7 +36,7 @@ export default async function PatientPage({
   const sourceHospitalName = detail.sourceHospitalName ?? patient.sourceHospitalName;
   const canWritePatient = can(session.role, "patient:write") && !isShared;
   const canReadRecords = can(session.role, "record:read");
-  const canWriteRecords = can(session.role, "record:write") && !isShared;
+  const canWriteRecords = can(session.role, "record:write") && (!isShared || Boolean(detail.canWriteSharedRecords));
   const canReadPrescriptions = can(session.role, "prescription:read");
   const canWritePrescriptions = can(session.role, "prescription:write");
 
@@ -83,9 +83,9 @@ export default async function PatientPage({
 
       {isShared ? (
         <p className="mt-4 rounded-md border border-green-15 bg-mint px-3 py-2 text-sm text-green">
-          This patient is shared from {sourceHospitalName || "a partner hospital"}. Patient details are
-          read-only. You can add new prescriptions, but existing prescriptions from that hospital
-          cannot be edited or deleted.
+          This patient is shared from {sourceHospitalName || "a partner hospital"}. Patient demographic details are read-only. When bilateral sharing is approved,
+          authorized clinicians can read and update shared medical records with revision history
+          and create their own new records. Existing prescriptions from the source hospital remain read-only.
         </p>
       ) : null}
 
@@ -123,7 +123,8 @@ export default async function PatientPage({
               isShared
                 ? [
                     { label: "Source hospital", value: sourceHospitalName || "Partner hospital" },
-                    { label: "Access", value: "Read-only" },
+                    { label: "Patient demographics", value: "Read-only" },
+                    { label: "Shared medical records", value: detail.canWriteSharedRecords ? "Read and write (versioned)" : "Read only" },
                     { label: "New prescriptions", value: "Allowed" },
                   ]
                 : [
@@ -147,9 +148,7 @@ export default async function PatientPage({
         className="mt-6"
         title="Medical records"
         description={
-          isShared
-            ? "Medical records are not shared. You can still add a new prescription."
-            : `${counts.records} record${counts.records === 1 ? "" : "s"} for this patient.`
+          `${counts.records} authorized medical record${counts.records === 1 ? "" : "s"} for this patient.`
         }
         actions={
           canWriteRecords ? (
