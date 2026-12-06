@@ -1,7 +1,9 @@
 const pool = require('../config/db');
+const shareRequestModel = require('./shareRequestModel');
 
 const PUBLIC_COLUMNS = `
-  id, hospital_id, patient_name, patient_identifier, record_type, description, status, created_at, updated_at
+  id, hospital_id, patient_id, patient_name, patient_identifier, record_type,
+  description, status, details, version, created_at, updated_at
 `;
 
 const UPDATABLE_FIELDS = {
@@ -11,6 +13,14 @@ const UPDATABLE_FIELDS = {
   description: 'description',
   status: 'status',
 };
+
+function sharePredicate(hospitalPlaceholder) {
+  return shareRequestModel.hasActiveShareSql({
+    currentHospital: hospitalPlaceholder,
+    patient: 'hr.patient_id',
+    ownerHospital: 'hr.hospital_id',
+  });
+}
 
 function normalizeLimit(value, fallback = 50, max = 100) {
   const limit = Number(value);
@@ -32,7 +42,10 @@ async function listByHospital(hospitalId, { status, limit, offset } = {}) {
   const safeLimit = normalizeLimit(limit);
   const safeOffset = normalizeOffset(offset);
 
-  const conditions = ['hospital_id = $1', 'deleted_at IS NULL'];
+  const conditions = [
+    'hr.deleted_at IS NULL',
+    `(hr.hospital_id=$1 OR (${sharePredicate('$1')}))`,
+  ];
   const values = [hospitalId];
 
   if (status) {
@@ -44,7 +57,7 @@ async function listByHospital(hospitalId, { status, limit, offset } = {}) {
 
   const { rows } = await pool.query(
     `SELECT ${PUBLIC_COLUMNS}
-     FROM hospital_records
+     FROM hospital_records hr
      WHERE ${conditions.join(' AND ')}
      ORDER BY created_at DESC
      LIMIT $${values.length - 1} OFFSET $${values.length}`,
@@ -65,7 +78,7 @@ async function countByHospital(hospitalId, { status } = {}) {
 
   const { rows } = await pool.query(
     `SELECT COUNT(*)::int AS total
-     FROM hospital_records
+     FROM hospital_records hr
      WHERE ${conditions.join(' AND ')}`,
     values
   );
@@ -90,8 +103,9 @@ async function getStats(hospitalId) {
 async function findByIdForHospital(id, hospitalId) {
   const { rows } = await pool.query(
     `SELECT ${PUBLIC_COLUMNS}
-     FROM hospital_records
-     WHERE id = $1 AND hospital_id = $2 AND deleted_at IS NULL`,
+     FROM hospital_records hr
+     WHERE hr.id=$1 AND hr.deleted_at IS NULL
+       AND (hr.hospital_id=$2 OR (${sharePredicate('$2')}))`,
     [id, hospitalId]
   );
 

@@ -25,6 +25,7 @@ function hasActiveShareSql({ currentHospital, patient, ownerHospital }) {
       FROM hospital_connections hc
       JOIN hospitals source_hospital ON source_hospital.id = ${ownerHospital}
       WHERE source_hospital.status = 'approved'
+        AND ${patient} IS NOT NULL
         AND hc.status = 'approved'
         AND ((hc.requesting_hospital_id = ${currentHospital}
               AND hc.receiving_hospital_id = ${ownerHospital})
