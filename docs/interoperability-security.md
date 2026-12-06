@@ -7,7 +7,7 @@ This document applies to `fix/persistent-otp-storage`. It does not authorize dep
 - In each hospital's **Share Requests > Hospital interoperability** panel, an authorized hospital administrator accepts or rejects incoming requests.
 - Acceptance creates a bilateral, non-expiring connection. Both hospitals can view each other's eligible patient histories and prescriptions in the existing central database. Existing individual patient-specific *prescription* sharing remains compatible; those grants never authorize general medical-record access.
 - The bilateral connection never authorizes access to a third hospital's records, even when the patient appears at all three hospitals.
-- Either hospital administrator can revoke the connection. Pending/revoked connections grant no access.
+- Either hospital administrator can revoke the connection. Pending/revoked connections grant no bilateral access. Once revoked, earlier individual prescription grants remain blocked even during a later re-request until a hospital administrator approves it.
 - Cross-hospital PATCH to a patient record is tracked in `hospital_record_versions` and two `hospital_audit_logs` entries. The issuing hospital and patient identifier stay unchanged. Hard-deleting legacy hospital records has been replaced with soft deletion.
 - Existing patient consent is assumed per the project owner; this is not independently verifiable. Do not fabricate per-patient consent timestamps.
 

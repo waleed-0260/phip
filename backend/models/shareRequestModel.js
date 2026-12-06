@@ -40,7 +40,7 @@ function hasActiveShareSql({ currentHospital, patient, ownerHospital }) {
         AND r.status='approved' AND r.expires_at>NOW()
         AND NOT EXISTS (
           SELECT 1 FROM hospital_connections veto
-          WHERE veto.status='revoked'
+          WHERE veto.ever_revoked = TRUE AND veto.status <> 'approved'
             AND ((veto.requesting_hospital_id=${currentHospital}
                   AND veto.receiving_hospital_id=${ownerHospital})
               OR (veto.receiving_hospital_id=${currentHospital}
