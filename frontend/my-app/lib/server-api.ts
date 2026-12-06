@@ -318,6 +318,7 @@ export async function getPatientDetail(patientId: string): Promise<{
   prescriptions: Prescription[];
   isShared?: boolean;
   readOnly?: boolean;
+  canWriteSharedRecords?: boolean;
   sourceHospitalId?: number | null;
   sourceHospitalName?: string | null;
 } | null> {
