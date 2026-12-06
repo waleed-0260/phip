@@ -51,6 +51,10 @@ async function protect(req, res, next) {
       if (!staff) {
         return res.status(401).json({ message: 'Not authorized, staff account inactive or not found' });
       }
+      if (!Number.isInteger(decoded.sessionVersion) || decoded.sessionVersion !== staff.session_version) {
+        return res.status(401).json({ message: 'Session expired. Please log in again.' });
+      }
+      delete staff.session_version;
       req.staff = staff;
       req.role = staff.role;
     } else {
