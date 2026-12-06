@@ -1,12 +1,26 @@
 const pool = require('../config/db');
+const shareRequestModel = require('./shareRequestModel');
 
 const RECORD_COLUMNS = `
   id, hospital_id, patient_id, patient_name, patient_identifier, record_type,
   description, status, details, created_at, updated_at, deleted_at
 `;
 
+function sharedAccess({ hospital, patient, source }) {
+  return shareRequestModel.hasActiveShareSql({
+    currentHospital: hospital,
+    patient,
+    ownerHospital: source,
+  });
+}
+
 function buildFilters(hospitalId, patientId, { recordType, status } = {}) {
-  const conditions = ['hospital_id = $1', 'patient_id = $2', 'deleted_at IS NULL'];
+  const conditions = [
+    'patient_id = $2', 'deleted_at IS NULL',
+    `(hospital_id = $1 OR (${sharedAccess({
+      hospital: '$1', patient: '$2', source: 'hospital_id',
+    })}))`,
+  ];
   const values = [hospitalId, patientId];
 
   if (recordType) {
@@ -56,7 +70,10 @@ async function findByIdForPatient(hospitalId, patientId, recordId) {
   const { rows } = await pool.query(
     `SELECT ${RECORD_COLUMNS}
      FROM hospital_records
-     WHERE id = $1 AND hospital_id = $2 AND patient_id = $3 AND deleted_at IS NULL`,
+     WHERE id = $1 AND patient_id = $3 AND deleted_at IS NULL
+       AND (hospital_id = $2 OR (${sharedAccess({
+         hospital: '$2', patient: '$3', source: 'hospital_id',
+       })}))`,
     [recordId, hospitalId, patientId]
   );
 

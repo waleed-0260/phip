@@ -315,7 +315,7 @@ async function countLinkedPatients(hospitalId, { search, status, includeShared =
   });
 
   const { rows } = await pool.query(
-    `SELECT COUNT(*)::int AS total
+    `SELECT COUNT(DISTINCT hp.patient_id)::int AS total
      FROM hospital_patients hp
      JOIN patients p ON p.id = hp.patient_id
      WHERE ${conditions.join(' AND ')}`,

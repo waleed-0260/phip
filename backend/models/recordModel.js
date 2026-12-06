@@ -32,7 +32,7 @@ async function listByHospital(hospitalId, { status, limit, offset } = {}) {
   const safeLimit = normalizeLimit(limit);
   const safeOffset = normalizeOffset(offset);
 
-  const conditions = ['hospital_id = $1'];
+  const conditions = ['hospital_id = $1', 'deleted_at IS NULL'];
   const values = [hospitalId];
 
   if (status) {
@@ -80,7 +80,7 @@ async function getStats(hospitalId) {
        COUNT(*) FILTER (WHERE status = 'active')::int AS active_records,
        COUNT(*) FILTER (WHERE status = 'archived')::int AS archived_records
      FROM hospital_records
-     WHERE hospital_id = $1`,
+     WHERE hospital_id = $1 AND deleted_at IS NULL`,
     [hospitalId]
   );
 
@@ -91,7 +91,7 @@ async function findByIdForHospital(id, hospitalId) {
   const { rows } = await pool.query(
     `SELECT ${PUBLIC_COLUMNS}
      FROM hospital_records
-     WHERE id = $1 AND hospital_id = $2`,
+     WHERE id = $1 AND hospital_id = $2 AND deleted_at IS NULL`,
     [id, hospitalId]
   );
 
@@ -132,7 +132,8 @@ async function updateRecord(id, hospitalId, data) {
   const { rows } = await pool.query(
     `UPDATE hospital_records
      SET ${assignments.join(', ')}, updated_at = NOW()
-     WHERE id = $${values.length - 1} AND hospital_id = $${values.length}
+     WHERE id = ${values.length - 1} AND hospital_id = ${values.length}
+       AND deleted_at IS NULL
      RETURNING ${PUBLIC_COLUMNS}`,
     values
   );
@@ -142,8 +143,8 @@ async function updateRecord(id, hospitalId, data) {
 
 async function deleteRecord(id, hospitalId) {
   const { rows } = await pool.query(
-    `DELETE FROM hospital_records
-     WHERE id = $1 AND hospital_id = $2
+    `UPDATE hospital_records SET deleted_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND hospital_id = $2 AND deleted_at IS NULL
      RETURNING ${PUBLIC_COLUMNS}`,
     [id, hospitalId]
   );

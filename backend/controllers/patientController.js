@@ -351,15 +351,8 @@ async function listPatientRecords(req, res, next) {
       return undefined;
     }
 
-    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
-    if (!linked) {
-      const accessible = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
-      if (!accessible) {
-        return res.status(404).json({ message: 'Patient not found' });
-      }
-
-      return res.status(200).json({ records: [], total: 0 });
-    }
+    const linked = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
+    if (!linked) return res.status(404).json({ message: 'Patient not found' });
 
     const recordType =
       typeof req.query.record_type === 'string' ? req.query.record_type.trim() : '';
@@ -458,7 +451,7 @@ async function getPatientRecord(req, res, next) {
       return res.status(400).json({ message: 'Invalid record id' });
     }
 
-    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
+    const linked = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
     if (!linked) {
       return res.status(404).json({ message: 'Patient not found' });
     }
