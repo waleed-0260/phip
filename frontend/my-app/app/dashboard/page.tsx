@@ -40,8 +40,11 @@ export default async function DashboardPage() {
         <StatCard
           label="Linked patients"
           value={stats.total_patients}
-          hint="Patients shared with this hospital"
+          hint="Patients linked to this hospital"
         />
+        <StatCard label="Registered here" value={stats.registered_patients} />
+        <StatCard label="Eligible national patients" value={stats.national_patients} />
+        <StatCard label="Eligible patients registered elsewhere" value={stats.other_hospital_patients} />
         <StatCard
           label="Medical records"
           value={stats.total_records}

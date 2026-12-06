@@ -3,6 +3,7 @@ const { can } = require('../constants/permissions');
 const patientModel = require('../models/patientModel');
 const patientRecordModel = require('../models/patientRecordModel');
 const auditModel = require('../models/auditModel');
+const { lockNationalAccess, recordConsent } = require('../models/nationalConsentModel');
 const { normalizeNationalId, hashNationalId } = require('../utils/nationalId');
 const { normalizeLimit, normalizeOffset } = require('../utils/pagination');
 const {
@@ -28,6 +29,7 @@ const {
 function publicPatient(patient, hospitalId) {
   const base = {
     id: patient.id,
+    created_by_hospital_id: patient.created_by_hospital_id,
     phip_id: patient.phip_id,
     full_name: patient.full_name,
     date_of_birth: patient.date_of_birth,
@@ -85,6 +87,9 @@ function parsePatientId(req, res) {
 async function createOrLinkPatient(req, res, next) {
   try {
     const hospitalId = req.hospital.id;
+    if (!req.staff || req.body.national_consent !== true) {
+      return res.status(400).json({ message: 'A signed-in staff member must confirm national sharing consent' });
+    }
     const nationalIdType = normalizeNationalIdType(req.body.national_id_type);
     const normalizedId = normalizeNationalId(nationalIdType, req.body.national_id);
     const nationalIdHash = hashNationalId(nationalIdType, normalizedId);
@@ -118,6 +123,13 @@ async function createOrLinkPatient(req, res, next) {
         phone,
         city,
         localMrn,
+      });
+      if (result.link.status === 'revoked') {
+        throw Object.assign(new Error('The hospital link is revoked'), { statusCode: 409 });
+      }
+      await recordConsent(client, {
+        patientId: result.patient.id, hospitalId, staffId: req.staff.id,
+        status: 'granted', initialOnly: true,
       });
       await client.query('COMMIT');
     } catch (err) {
@@ -156,6 +168,40 @@ async function createOrLinkPatient(req, res, next) {
   }
 }
 
+async function updateNationalConsent(req, res, next) {
+  const patientId = parsePatientId(req, res);
+  if (!patientId) return;
+  const { status } = req.body;
+  if (!req.staff || req.body.confirmed !== true ||
+      !['granted', 'restricted', 'withdrawn'].includes(status)) {
+    return res.status(400).json({ message: 'A signed-in staff member must confirm the consent change' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const linked = await client.query(
+      `SELECT 1 FROM hospital_patients
+       WHERE patient_id = $1 AND hospital_id = $2 AND status <> 'revoked' FOR SHARE`,
+      [patientId, req.hospital.id]
+    );
+    if (!linked.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Patient not found' });
+    }
+    const consent = await recordConsent(client, {
+      patientId, hospitalId: req.hospital.id, staffId: req.staff.id, status,
+    });
+    await client.query('COMMIT');
+    return res.json({ consent });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    return next(err);
+  } finally {
+    client.release();
+  }
+}
+
 async function listPatients(req, res, next) {
   try {
     const hospitalId = req.hospital.id;
@@ -176,6 +222,12 @@ async function listPatients(req, res, next) {
       patientModel.countLinkedPatients(hospitalId, { search, status: status || undefined }),
     ]);
 
+    if (patients.length) {
+      await auditModel.log({
+        hospitalId, action: 'patient.list_read', entityType: 'patient',
+        details: { patientIds: patients.map(({ id }) => id), staffId: req.staff?.id ?? null },
+      });
+    }
     return res.status(200).json({
       patients,
       total,
@@ -199,20 +251,11 @@ async function getPatient(req, res, next) {
     }
 
     const isShared = Boolean(linked.patient.is_shared);
-    let canWriteSharedRecords = linked.link.hospital_id === req.hospital.id;
-    if (!canWriteSharedRecords) {
-      const sourceHospitalId = linked.link.hospital_id;
-      const grant = await pool.query(
-        `SELECT hc.id FROM hospital_connections hc
-         JOIN hospitals source_h ON source_h.id=$2 AND source_h.status='approved'
-         WHERE hc.status='approved'
-           AND ((hc.requesting_hospital_id=$1 AND hc.receiving_hospital_id=$2)
-             OR (hc.receiving_hospital_id=$1 AND hc.requesting_hospital_id=$2))
-         LIMIT 1`,
-        [req.hospital.id, sourceHospitalId]
-      );
-      canWriteSharedRecords = grant.rows.length > 0;
-    }
+    const canWriteSharedRecords = can(req.role, 'record:write');
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'patient.read', entityType: 'patient',
+      details: { patientId, staffId: req.staff?.id ?? null },
+    });
     const payload = {
       patient: publicPatient(linked.patient, req.hospital.id),
       link: linked.link,
@@ -221,6 +264,8 @@ async function getPatient(req, res, next) {
       canWriteSharedRecords,
       sourceHospitalId: linked.patient.source_hospital_id,
       sourceHospitalName: linked.patient.source_hospital_name,
+      canManageNationalConsent: Boolean(req.staff) && linked.link.hospital_id === req.hospital.id &&
+        can(req.role, 'patient:write'),
     };
 
     if (can(req.role, 'record:read')) {
@@ -429,19 +474,10 @@ async function createPatientRecord(req, res, next) {
     try {
       await client.query('BEGIN');
       if (needsSharedLink) {
-        // Patient-specific read grants never implicitly permit writing.
-        const sourceHospitalId = linked.link.hospital_id;
-        const permission = await client.query(
-          `SELECT hc.id FROM hospital_connections hc
-           JOIN hospitals source_h ON source_h.id=$2 AND source_h.status='approved'
-           JOIN hospitals actor_h ON actor_h.id=$1 AND actor_h.status='approved'
-           WHERE hc.status='approved'
-             AND ((hc.requesting_hospital_id=$1 AND hc.receiving_hospital_id=$2)
-               OR (hc.receiving_hospital_id=$1 AND hc.requesting_hospital_id=$2))
-           FOR SHARE OF hc, source_h, actor_h`,
-          [req.hospital.id, sourceHospitalId]
-        );
-        if (!permission.rows.length) {
+        const hasAccess = await lockNationalAccess(client, {
+          hospitalId: req.hospital.id, ownerHospitalId: linked.link.hospital_id, patientId,
+        });
+        if (!hasAccess) {
           await client.query('ROLLBACK');
           return res.status(403).json({ message: 'Hospital write access has not been approved' });
         }
@@ -517,6 +553,7 @@ async function getPatientRecord(req, res, next) {
 }
 
 module.exports = {
+  updateNationalConsent,
   createOrLinkPatient,
   listPatients,
   getPatient,

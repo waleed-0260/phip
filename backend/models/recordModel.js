@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const shareRequestModel = require('./shareRequestModel');
+const { nationalAccessSql } = require('./nationalConsentModel');
 
 const PUBLIC_COLUMNS = `
   id, hospital_id, patient_id, patient_name, patient_identifier, record_type,
@@ -15,7 +15,7 @@ const UPDATABLE_FIELDS = {
 };
 
 function sharePredicate(hospitalPlaceholder) {
-  return shareRequestModel.hasActiveHospitalConnectionSql({
+  return nationalAccessSql({
     currentHospital: hospitalPlaceholder,
     patient: 'hr.patient_id',
     ownerHospital: 'hr.hospital_id',

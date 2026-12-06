@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const shareRequestModel = require('./shareRequestModel');
+const { nationalAccessSql } = require('./nationalConsentModel');
 const { escapeLike } = require('../utils/validators');
 
 const PATIENT_COLUMNS = `
@@ -77,7 +77,7 @@ async function getLinkedPatient(hospitalId, patientId) {
        p.id, p.phip_id, p.national_id_type, p.full_name, p.father_or_guardian,
        p.date_of_birth, p.gender, p.blood_group, p.phone, p.city,
        p.created_by_hospital_id, p.created_at, p.updated_at,
-       hp.id AS link_id, hp.hospital_id, hp.patient_id, hp.local_mrn,
+       hp.id AS link_id, hp.hospital_id, hp.patient_id, CASE WHEN hp.hospital_id = $1 THEN hp.local_mrn END AS local_mrn,
        hp.relation_type, hp.status AS link_status, hp.first_visit_at, hp.last_visit_at,
        ch.name AS source_hospital_name,
        p.created_by_hospital_id AS source_hospital_id,
@@ -93,7 +93,7 @@ async function getLinkedPatient(hospitalId, patientId) {
 }
 
 async function getAccessiblePatient(hospitalId, patientId) {
-  const sharedAccess = shareRequestModel.hasActiveShareSql({
+  const sharedAccess = nationalAccessSql({
     currentHospital: '$1',
     patient: '$2',
     ownerHospital: 'hp.hospital_id',
@@ -103,7 +103,7 @@ async function getAccessiblePatient(hospitalId, patientId) {
        p.id, p.phip_id, p.national_id_type, p.full_name, p.father_or_guardian,
        p.date_of_birth, p.gender, p.blood_group, p.phone, p.city,
        p.created_by_hospital_id, p.created_at, p.updated_at,
-       hp.id AS link_id, hp.hospital_id, hp.patient_id, hp.local_mrn,
+       hp.id AS link_id, hp.hospital_id, hp.patient_id, CASE WHEN hp.hospital_id = $1 THEN hp.local_mrn END AS local_mrn,
        hp.relation_type, hp.status AS link_status, hp.first_visit_at, hp.last_visit_at,
        ch.name AS source_hospital_name,
        p.created_by_hospital_id AS source_hospital_id,
@@ -237,7 +237,7 @@ function buildListConditions(hospitalId, { search, status, includeShared = true 
   const values = [hospitalId];
 
   if (includeShared) {
-    const sharedAccess = shareRequestModel.hasActiveShareSql({
+    const sharedAccess = nationalAccessSql({
       currentHospital: '$1',
       patient: 'hp.patient_id',
       ownerHospital: 'hp.hospital_id',
@@ -265,7 +265,7 @@ function buildListConditions(hospitalId, { search, status, includeShared = true 
     values.push(`%${escapeLike(search)}%`);
     const placeholder = `$${values.length}`;
     conditions.push(
-      `(p.full_name ILIKE ${placeholder} OR p.phip_id ILIKE ${placeholder} OR hp.local_mrn ILIKE ${placeholder})`
+      `(p.full_name ILIKE ${placeholder} OR p.phip_id ILIKE ${placeholder} OR (hp.hospital_id = $1 AND hp.local_mrn ILIKE ${placeholder}))`
     );
   }
 
@@ -294,7 +294,8 @@ async function listLinkedPatients(
     `WITH chosen AS (
        SELECT DISTINCT ON (p.id)
          p.id, p.phip_id, p.full_name, p.date_of_birth, p.gender, p.created_at,
-         hp.local_mrn, hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at,
+         CASE WHEN hp.hospital_id = $1 THEN hp.local_mrn END AS local_mrn,
+         hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at,
          p.created_by_hospital_id AS source_hospital_id,
          ch.name AS source_hospital_name,
          (p.created_by_hospital_id IS NOT NULL AND p.created_by_hospital_id <> $1) AS is_shared
@@ -331,11 +332,26 @@ async function countLinkedPatients(hospitalId, { search, status, includeShared =
   return rows[0].total;
 }
 
+async function countNetworkPatients(hospitalId) {
+  const access = nationalAccessSql({
+    currentHospital: '$1', patient: 'p.id', ownerHospital: 'p.created_by_hospital_id',
+  });
+  const { rows } = await pool.query(
+    `SELECT
+       COUNT(*) FILTER (WHERE p.created_by_hospital_id = $1)::int AS registered_patients,
+       COUNT(*) FILTER (WHERE ${access})::int AS national_patients,
+       COUNT(*) FILTER (WHERE p.created_by_hospital_id <> $1 AND ${access})::int AS other_hospital_patients
+     FROM patients p`,
+    [hospitalId]
+  );
+  return rows[0];
+}
+
 async function getPatientCounts(hospitalId, patientId) {
-  const recordAccess = shareRequestModel.hasActiveHospitalConnectionSql({
+  const recordAccess = nationalAccessSql({
     currentHospital: '$1', patient: 'hr.patient_id', ownerHospital: 'hr.hospital_id',
   });
-  const prescriptionAccess = shareRequestModel.hasActiveShareSql({
+  const prescriptionAccess = nationalAccessSql({
     currentHospital: '$1', patient: 'pr.patient_id', ownerHospital: 'pr.hospital_id',
   });
   const { rows } = await pool.query(
@@ -408,6 +424,7 @@ async function updateLink(hospitalId, patientId, data) {
 }
 
 module.exports = {
+  countNetworkPatients,
   getLinkedPatient,
   getAccessiblePatient,
   ensureHospitalLink,

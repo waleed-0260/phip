@@ -6,51 +6,6 @@ const REQUEST_COLUMNS = `
   response_note, consent_note, expires_at
 `;
 
-// Only an approved hospital pair can expose full clinical records.
-// Legacy per-patient grants are restricted to prescriptions and cannot authorize edits.
-function hasActiveHospitalConnectionSql({ currentHospital, patient, ownerHospital }) {
-  return `EXISTS (
-    SELECT 1 FROM hospital_connections hc
-    JOIN hospitals authoring_hospital ON authoring_hospital.id = ${ownerHospital}
-    WHERE authoring_hospital.status='approved'
-      AND ${patient} IS NOT NULL
-      AND hc.status='approved'
-      AND ((hc.requesting_hospital_id=${currentHospital}
-            AND hc.receiving_hospital_id=${ownerHospital})
-        OR (hc.receiving_hospital_id=${currentHospital}
-            AND hc.requesting_hospital_id=${ownerHospital}))
-  )`;
-}
-
-// Retain explicitly approved legacy prescription access without widening it
-// to records. A bilateral revocation overrides older directional grants.
-function hasActiveShareSql({ currentHospital, patient, ownerHospital }) {
-  const hospitalWide = hasActiveHospitalConnectionSql({
-    currentHospital, patient, ownerHospital,
-  });
-  return `(
-    EXISTS (
-      SELECT 1 FROM data_share_requests r
-      JOIN hospitals authoring_hospital ON authoring_hospital.id = ${ownerHospital}
-      WHERE authoring_hospital.status='approved'
-        AND r.requesting_hospital_id=${currentHospital}
-        AND r.owner_hospital_id=${ownerHospital}
-        AND r.patient_id=${patient}
-        AND r.scope='prescriptions'
-        AND r.status='approved' AND r.expires_at>NOW()
-        AND NOT EXISTS (
-          SELECT 1 FROM hospital_connections veto
-          WHERE veto.ever_revoked = TRUE AND veto.status <> 'approved'
-            AND ((veto.requesting_hospital_id=${currentHospital}
-                  AND veto.receiving_hospital_id=${ownerHospital})
-              OR (veto.receiving_hospital_id=${currentHospital}
-                  AND veto.requesting_hospital_id=${ownerHospital}))
-        )
-    )
-    OR ${hospitalWide}
-  )`;
-}
-
 async function findLink(patientId, hospitalId) {
   const { rows } = await pool.query(
     `SELECT hp.patient_id, hp.hospital_id, hp.status, h.name AS hospital_name
@@ -362,8 +317,6 @@ async function findActiveGrantBetweenHospitals(hospitalA, hospitalB) {
 
 module.exports = {
   REQUEST_COLUMNS,
-  hasActiveShareSql,
-  hasActiveHospitalConnectionSql,
   findLink:
   listOtherHospitals,
   createBulk,

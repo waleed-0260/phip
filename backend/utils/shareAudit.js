@@ -1,5 +1,4 @@
 const auditModel = require('../models/auditModel');
-const shareRequestModel = require('../models/shareRequestModel');
 
 async function recordAudit(data) {
   try {
@@ -21,15 +20,11 @@ async function recordShareEvent({ hospitalId, action, requestId, details }) {
 
 async function recordSharedPrescriptionReads({ patientId, readerHospitalId, ownerHospitalIds }) {
   for (const ownerHospitalId of ownerHospitalIds) {
-    const requestId = await shareRequestModel.findActiveGrantBetweenHospitals(
-      readerHospitalId,
-      ownerHospitalId
-    );
     const audit = {
-      action: 'share_request.prescriptions_read',
-      entityType: 'share_request',
-      entityId: requestId,
-      details: { patientId, requestId },
+      action: 'national_network.prescriptions_read',
+      entityType: 'patient',
+      entityId: null,
+      details: { patientId, readerHospitalId, ownerHospitalId },
     };
 
     await recordAudit({ ...audit, hospitalId: readerHospitalId });

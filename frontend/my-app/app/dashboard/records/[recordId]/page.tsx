@@ -45,7 +45,7 @@ export default async function RecordPage({
     ? await getRecordDetails(record.patientId, recordId)
     : null;
   const details = Object.entries(linkedDetails?.details ?? record.details);
-  const canWriteRecord = can(session.role, "record:write");
+  const canWriteRecord = can(session.role, "record:write") && record.hospitalId === session.hospital.id;
 
   return (
     <div>

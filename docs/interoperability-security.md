@@ -24,3 +24,22 @@ The branch's `backend/wrangler.jsonc` intentionally excludes sensitive credentia
 **Previous commits and Git history may still expose leaked values.** Rotate SMTP app password, JWT, OTP, and email verification secrets through the corresponding deployment service, with planned session invalidation. **Do not rotate the patient identity HMAC secret without a migration/dual-key plan**, because existing patients' identity hashes cannot be recomputed without original identifiers.
 
 Existing production projects, passwords and database were not changed by this branch.
+
+## National network migration
+
+Migration `012_national_patient_consent.sql` stores consent decisions as events
+and disables the approval trigger that generated bilateral requests. Existing
+patient, staff, hospital, and bilateral history rows are preserved. A patient
+starts with national sharing disabled until a grant is recorded. Registration
+records an initial grant and never overwrites a later restriction or withdrawal.
+
+Before applying the migration, verify the deployment's database endpoint against
+the designated Neon test branch and take a branch recovery checkpoint. Apply only
+migration 012 to the existing test database. Confirm that the consent table and
+index exist, the invitation trigger is absent, and existing patient, hospital,
+and staff counts are unchanged.
+
+To roll back, restore the previous backend and frontend together and recreate
+`trg_phip_hospital_invitation` using its trigger definition in migration 010.
+Keep the consent events for audit and future recovery. Review the prior bilateral
+permissions before routing traffic back to the previous release.

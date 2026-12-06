@@ -21,6 +21,7 @@ export default function PatientRegisterForm() {
     const optional = (key: string) => text(key) || null;
 
     const payload: PatientRegisterInput = {
+      national_consent: data.get("national_consent") === "on",
       national_id_type: text("national_id_type"),
       national_id: text("national_id"),
       full_name: text("full_name"),
@@ -63,6 +64,14 @@ export default function PatientRegisterForm() {
         is set automatically: registered for new patients and treating for linked
         patients.
       </p>
+
+      <label className="flex items-start gap-3 text-sm">
+        <input name="national_consent" type="checkbox" required className="mt-1" />
+        <span>
+          I confirm that the patient or their authorized representative consented to sharing
+          their information with authorized PHIP hospitals for healthcare and treatment.
+        </span>
+      </label>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField id="national_id_type" label="National ID type">

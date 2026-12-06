@@ -1,5 +1,5 @@
 const pool = require('../config/db');
-const shareRequestModel = require('./shareRequestModel');
+const { nationalAccessSql } = require('./nationalConsentModel');
 
 const RECORD_COLUMNS = `
   id, hospital_id, patient_id, patient_name, patient_identifier, record_type,
@@ -7,7 +7,7 @@ const RECORD_COLUMNS = `
 `;
 
 function sharedAccess({ hospital, patient, source }) {
-  return shareRequestModel.hasActiveHospitalConnectionSql({
+  return nationalAccessSql({
     currentHospital: hospital,
     patient,
     ownerHospital: source,

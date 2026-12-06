@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import {
   Building2,
   ClipboardList,
@@ -16,10 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Logo from "@/components/Logo";
-import { getIncomingShareRequestCount, getPendingHospitalConnectionCount, logout } from "@/lib/api";
+import { logout } from "@/lib/api";
 import { clearAuth } from "@/lib/auth";
 import { can, type Permission, type Role } from "@/lib/permissions";
-import { subscribeToShareChanges } from "@/lib/sharing";
 
 type NavItem = {
   href: string;
@@ -55,9 +53,9 @@ const NAV: NavItem[] = [
   },
   {
     href: "/dashboard/share-requests",
-    label: "Share Requests",
+    label: "National Network",
     icon: Share2,
-    permission: "share:request",
+    permission: "dashboard:view",
   },
   {
     href: "/dashboard/audit",
@@ -91,54 +89,6 @@ export default function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const visibleNav = NAV.filter((item) => can(role, item.permission));
-  const canManageShares = can(role, "share:manage");
-  const [pendingShares, setPendingShares] = useState(0);
-  const pendingBadge = canManageShares ? pendingShares : 0;
-
-  useEffect(() => {
-    if (!canManageShares) {
-      return;
-    }
-
-    let active = true;
-    let inFlight = false;
-    let queued = false;
-
-    const load = async () => {
-      if (inFlight) {
-        queued = true;
-        return;
-      }
-      inFlight = true;
-      try {
-        const [data, hospitalData] = await Promise.all([
-          getIncomingShareRequestCount("pending"),
-          getPendingHospitalConnectionCount(),
-        ]);
-        if (active) {
-          setPendingShares(data.total + hospitalData.total);
-        }
-      } catch {
-        if (active) {
-          setPendingShares(0);
-        }
-      } finally {
-        inFlight = false;
-        if (queued && active) {
-          queued = false;
-          void load();
-        }
-      }
-    };
-
-    void load();
-    const unsubscribe = subscribeToShareChanges(() => void load());
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [canManageShares]);
-
   const handleLogout = async () => {
     try {
       await logout();
@@ -189,15 +139,6 @@ export default function Sidebar({
             >
               <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
               {item.label}
-              {item.href === "/dashboard/share-requests" && pendingBadge > 0 ? (
-                <span
-                  className={`ml-auto inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold ${
-                    isActive ? "bg-green text-white" : "bg-white text-green"
-                  }`}
-                >
-                  {pendingBadge}
-                </span>
-              ) : null}
             </Link>
           );
         })}

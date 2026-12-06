@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 const { escapeLike } = require('../utils/validators');
-const shareRequestModel = require('./shareRequestModel');
+const { nationalAccessSql } = require('./nationalConsentModel');
 
 const PRESCRIPTION_COLUMNS = `
   id, patient_id, hospital_id, record_id, doctor_name, diagnosis, notes,
@@ -136,7 +136,7 @@ const ACCESSIBLE_CONDITIONS = `
   AND p.deleted_at IS NULL
   AND (
     p.hospital_id = $2
-    OR ${shareRequestModel.hasActiveShareSql({
+    OR ${nationalAccessSql({
       currentHospital: '$2',
       patient: 'p.patient_id',
       ownerHospital: 'p.hospital_id',
@@ -187,7 +187,7 @@ async function findAccessibleById(id, hospitalId) {
       WHERE p.id = $1 AND p.deleted_at IS NULL
         AND (
           p.hospital_id = $2
-          OR ${shareRequestModel.hasActiveShareSql({
+          OR ${nationalAccessSql({
             currentHospital: '$2',
             patient: 'p.patient_id',
             ownerHospital: 'p.hospital_id',

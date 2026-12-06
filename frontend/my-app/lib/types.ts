@@ -50,6 +50,7 @@ export type RecordSummary = {
 };
 
 export type RecordListItem = RecordSummary & {
+  hospitalId?: number;
   patientId: string;
   patientIdentifier: string;
 };
@@ -138,11 +139,13 @@ export type ApiPatientDetail = {
   isShared?: boolean;
   readOnly?: boolean;
   canWriteSharedRecords?: boolean;
+  canManageNationalConsent?: boolean;
   sourceHospitalId?: number | null;
   sourceHospitalName?: string | null;
 };
 
 export type ApiRecordRow = {
+  hospital_id?: number;
   id: number;
   patient_id?: string | null;
   patient_name: string | null;
@@ -195,6 +198,9 @@ export type ApiStats = {
   active_records: number;
   archived_records: number;
   total_patients: number;
+  registered_patients: number;
+  national_patients: number;
+  other_hospital_patients: number;
   total_prescriptions: number;
 };
 

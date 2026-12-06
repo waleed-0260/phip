@@ -7,7 +7,8 @@ import Card from "@/components/dashboard/Card";
 import DetailList from "@/components/dashboard/DetailList";
 import PageHeader from "@/components/dashboard/PageHeader";
 import StatusBadge from "@/components/dashboard/StatusBadge";
-import PatientSharing from "@/components/sharing/PatientSharing";
+
+import NationalConsentForm from "@/components/forms/NationalConsentForm";
 import { requirePermission } from "@/lib/auth/require";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { can } from "@/lib/permissions";
@@ -83,9 +84,8 @@ export default async function PatientPage({
 
       {isShared ? (
         <p className="mt-4 rounded-md border border-green-15 bg-mint px-3 py-2 text-sm text-green">
-          This patient is shared from {sourceHospitalName || "a partner hospital"}. Patient demographic details are read-only. When bilateral sharing is approved,
-          authorized clinicians can read and update shared medical records with revision history
-          and create their own new records. Existing prescriptions from the source hospital remain read-only.
+          This patient is registered with {sourceHospitalName || "another PHIP hospital"}.
+          Authorized clinicians can read eligible records and add records for care provided at this hospital.
         </p>
       ) : null}
 
@@ -124,8 +124,8 @@ export default async function PatientPage({
                 ? [
                     { label: "Source hospital", value: sourceHospitalName || "Partner hospital" },
                     { label: "Patient demographics", value: "Read-only" },
-                    { label: "Shared medical records", value: detail.canWriteSharedRecords ? "Read and write (versioned)" : "Read only" },
-                    { label: "New prescriptions", value: "Allowed" },
+                    { label: "Shared medical records", value: "Read only" },
+                    { label: "New prescriptions", value: canWritePrescriptions ? "Allowed" : "Restricted" },
                   ]
                 : [
                     { label: "Local MRN", value: patient.localMrn },
@@ -142,6 +142,12 @@ export default async function PatientPage({
           />
         </Card>
       </div>
+
+      {detail.canManageNationalConsent ? (
+        <Card title="National sharing consent" className="mt-6">
+          <NationalConsentForm patientId={patient.id} />
+        </Card>
+      ) : null}
 
       {canReadRecords ? (
       <Card
@@ -220,15 +226,24 @@ export default async function PatientPage({
       ) : null}
 
       {canReadPrescriptions ? (
-        <div className="mt-6">
-          <PatientSharing
-            patientId={patient.id}
-            initialPrescriptions={prescriptions}
-            canRequest={can(session.role, "share:request")}
-            isSharedPatient={isShared}
-            sourceHospitalName={sourceHospitalName}
-          />
-        </div>
+        <Card className="mt-6" title="Prescriptions">
+          {prescriptions.length ? (
+            <ul className="divide-y divide-green-15">
+              {prescriptions.map((prescription) => (
+                <li key={prescription.id} className="flex flex-wrap justify-between gap-2 py-3">
+                  <Link
+                    href={`/dashboard/prescriptions/${prescription.id}${prescription.isShared ? "?shared=1" : ""}`}
+                    className="font-semibold text-green underline"
+                  >
+                    {prescription.diagnosis || "View prescription"}
+                  </Link>
+                  <span>{prescription.issuingHospitalName ?? "This hospital"}</span>
+                  <span>{formatDate(prescription.prescribedAt)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p>No prescriptions for this patient.</p>}
+        </Card>
       ) : null}
     </div>
   );

@@ -27,9 +27,18 @@ router.post(
   requirePermission('patient:write'),
   patientController.createOrLinkPatient
 );
-router.get('/patients', requirePermission('patient:read'), patientController.listPatients);
+const patientReadLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => `patient-read:${req.hospital.id}:${req.staff?.id ?? 'admin'}`,
+});
+
+router.get('/patients', requirePermission('patient:read'), patientReadLimiter, patientController.listPatients);
 router.get('/patients/:patientId', requirePermission('patient:read'), patientController.getPatient);
 router.patch('/patients/:patientId', requirePermission('patient:write'), patientController.updatePatient);
+router.patch('/patients/:patientId/national-consent', requirePermission('patient:write'), patientController.updateNationalConsent);
 router.patch('/patients/:patientId/link', requirePermission('patient:write'), patientController.updatePatientLink);
 
 router.get('/patients/:patientId/records', requirePermission('record:read'), patientController.listPatientRecords);

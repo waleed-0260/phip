@@ -182,6 +182,7 @@ function mapRecord(row: ApiRecordRow): RecordSummary {
 function mapRecordListItem(row: ApiRecordRow): RecordListItem {
   return {
     ...mapRecord(row),
+    hospitalId: row.hospital_id,
     patientId: text(row.patient_id),
     patientIdentifier: text(row.patient_identifier),
   };
@@ -288,6 +289,7 @@ export async function getPatient(patientId: string): Promise<{
   isShared?: boolean;
   readOnly?: boolean;
   canWriteSharedRecords?: boolean;
+  canManageNationalConsent?: boolean;
   sourceHospitalId?: number | null;
   sourceHospitalName?: string | null;
 } | null> {
@@ -306,6 +308,7 @@ export async function getPatient(patientId: string): Promise<{
     isShared: detail.isShared ?? Boolean(detail.patient.is_shared),
     readOnly: detail.readOnly ?? Boolean(detail.patient.is_shared),
     canWriteSharedRecords: detail.canWriteSharedRecords ?? false,
+    canManageNationalConsent: detail.canManageNationalConsent ?? false,
     sourceHospitalId: detail.sourceHospitalId ?? detail.patient.source_hospital_id ?? null,
     sourceHospitalName: detail.sourceHospitalName ?? detail.patient.source_hospital_name ?? null,
   };
@@ -319,6 +322,7 @@ export async function getPatientDetail(patientId: string): Promise<{
   isShared?: boolean;
   readOnly?: boolean;
   canWriteSharedRecords?: boolean;
+  canManageNationalConsent?: boolean;
   sourceHospitalId?: number | null;
   sourceHospitalName?: string | null;
 } | null> {

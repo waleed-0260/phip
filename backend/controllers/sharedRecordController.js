@@ -1,12 +1,10 @@
 const pool = require('../config/db');
-const shareRequestModel = require('../models/shareRequestModel');
+const { nationalAccessSql } = require('../models/nationalConsentModel');
 const {
   ValidationError, isUuid, parsePositiveInt, cleanString,
   validateRecordStatus, validateDetails, validateOptionalText
 } = require('../utils/validators');
 
-// Cross-hospital edits are limited to existing clinical records belonging to
-// the stated patient. The original hospital, patient and authorship never change.
 function readParams(req, res) {
   const patientId = req.params.patientId;
   const recordId = parsePositiveInt(req.params.recordId);
@@ -65,23 +63,9 @@ async function update(req, res, next) {
       return res.status(404).json({ message: 'Record not found' });
     }
 
-    // Lock the approved pair for the duration of the update. A concurrent
-    // revoke cannot commit until the in-flight update commits.
     if (original.hospital_id !== actorHospitalId) {
-      const permission = await client.query(
-        `SELECT hc.id FROM hospital_connections hc
-         JOIN hospitals source_h ON source_h.id=$2 AND source_h.status='approved'
-         JOIN hospitals actor_h ON actor_h.id=$1 AND actor_h.status='approved'
-         WHERE hc.status='approved'
-           AND ((hc.requesting_hospital_id=$1 AND hc.receiving_hospital_id=$2)
-             OR (hc.receiving_hospital_id=$1 AND hc.requesting_hospital_id=$2))
-         FOR SHARE OF hc, source_h, actor_h`,
-        [actorHospitalId, original.hospital_id]
-      );
-      if (permission.rows.length === 0) {
-        await client.query('ROLLBACK');
-        return res.status(404).json({ message: 'Record not shared with this hospital' });
-      }
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Record not found' });
     }
 
     await client.query("SELECT set_config('phip.actor_hospital_id',$1,true)",
@@ -128,7 +112,7 @@ async function versions(req, res, next) {
   if (!parsed) return;
   const { patientId, recordId } = parsed;
   try {
-    const shared = shareRequestModel.hasActiveHospitalConnectionSql({
+    const shared = nationalAccessSql({
       currentHospital: '$2', patient: '$3', ownerHospital: 'hr.hospital_id',
     });
     const { rows: history } = await pool.query(

@@ -49,6 +49,7 @@ async function getDashboard(req, res, next) {
     const [
       recordStats,
       totalPatients,
+      networkPatients,
       totalPrescriptions,
       recentRecords,
       recentPatients,
@@ -56,6 +57,7 @@ async function getDashboard(req, res, next) {
     ] = await Promise.all([
       recordModel.getStats(hospitalId),
       patientModel.countLinkedPatients(hospitalId, { includeShared: false }),
+      patientModel.countNetworkPatients(hospitalId),
       prescriptionModel.countByHospital(hospitalId),
       canReadRecords
         ? recordModel.listByHospital(hospitalId, { limit: 5 })
@@ -73,6 +75,7 @@ async function getDashboard(req, res, next) {
       stats: {
         ...recordStats,
         total_patients: totalPatients,
+        ...networkPatients,
         total_prescriptions: totalPrescriptions,
       },
       recentRecords,

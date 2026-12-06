@@ -89,6 +89,7 @@ export type ProfileInput = {
 };
 
 export type PatientRegisterInput = {
+  national_consent: boolean;
   national_id_type: string;
   national_id: string;
   full_name: string;
@@ -411,6 +412,16 @@ export function registerPatient(input: PatientRegisterInput): Promise<{
   return request(hospitalPath("/patients"), {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+export function updateNationalConsent(
+  patientId: string,
+  status: "granted" | "restricted" | "withdrawn",
+) {
+  return request(hospitalPath(`/patients/${encodeURIComponent(patientId)}/national-consent`), {
+    method: "PATCH",
+    body: JSON.stringify({ status, confirmed: true }),
   });
 }
 

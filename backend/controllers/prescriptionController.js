@@ -3,6 +3,7 @@ const patientModel = require('../models/patientModel');
 const patientRecordModel = require('../models/patientRecordModel');
 const prescriptionModel = require('../models/prescriptionModel');
 const auditModel = require('../models/auditModel');
+const { lockNationalAccess } = require('../models/nationalConsentModel');
 const { recordSharedPrescriptionReads } = require('../utils/shareAudit');
 const { normalizeLimit, normalizeOffset } = require('../utils/pagination');
 const {
@@ -84,8 +85,6 @@ async function createForPatient(req, res, next) {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
-    await patientModel.ensureHospitalLink(null, req.hospital.id, patientId, 'treating');
-
     const items = validatePrescriptionItems(req.body.items);
     const doctorName = validateOptionalText(req.body.doctor_name, {
       field: 'doctor_name',
@@ -128,6 +127,16 @@ async function createForPatient(req, res, next) {
 
     try {
       await client.query('BEGIN');
+      if (linked.link.hospital_id !== req.hospital.id) {
+        const hasAccess = await lockNationalAccess(client, {
+          hospitalId: req.hospital.id, ownerHospitalId: linked.link.hospital_id, patientId,
+        });
+        if (!hasAccess) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ message: 'Patient not found' });
+        }
+        await patientModel.ensureHospitalLink(client, req.hospital.id, patientId, 'treating');
+      }
       const prescription = await prescriptionModel.createPrescription(client, {
         patientId,
         hospitalId: req.hospital.id,
