@@ -284,22 +284,28 @@ async function listLinkedPatients(
 
   values.push(limit, offset);
 
-  const order =
-    orderBy === 'created'
-      ? 'p.created_at DESC, p.id DESC'
-      : 'hp.last_visit_at DESC NULLS LAST, hp.first_visit_at DESC';
+  const order = orderBy === 'created'
+    ? 'created_at DESC, id DESC'
+    : 'last_visit_at DESC NULLS LAST, first_visit_at DESC, id DESC';
 
+  // DISTINCT ON prevents multi-hospital records for a single patient from
+  // appearing as duplicate identities. Prefer the hospital's own link.
   const { rows } = await pool.query(
-    `SELECT
-       p.id, p.phip_id, p.full_name, p.date_of_birth, p.gender, p.created_at,
-       hp.local_mrn, hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at,
-       p.created_by_hospital_id AS source_hospital_id, ch.name AS source_hospital_name,
-       (p.created_by_hospital_id IS NOT NULL AND p.created_by_hospital_id <> $1) AS is_shared
-     FROM hospital_patients hp
-     JOIN patients p ON p.id = hp.patient_id
-     LEFT JOIN hospitals ch ON ch.id = p.created_by_hospital_id
-     WHERE ${conditions.join(' AND ')}
-     ORDER BY ${order}
+    `WITH chosen AS (
+       SELECT DISTINCT ON (p.id)
+         p.id, p.phip_id, p.full_name, p.date_of_birth, p.gender, p.created_at,
+         hp.local_mrn, hp.relation_type, hp.status, hp.first_visit_at, hp.last_visit_at,
+         p.created_by_hospital_id AS source_hospital_id,
+         ch.name AS source_hospital_name,
+         (p.created_by_hospital_id IS NOT NULL AND p.created_by_hospital_id <> $1) AS is_shared
+       FROM hospital_patients hp
+       JOIN patients p ON p.id = hp.patient_id
+       LEFT JOIN hospitals ch ON ch.id = p.created_by_hospital_id
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY p.id, (hp.hospital_id = $1) DESC,
+                hp.last_visit_at DESC NULLS LAST, hp.first_visit_at DESC
+     )
+     SELECT * FROM chosen ORDER BY ${order}
      LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values
   );
@@ -326,17 +332,22 @@ async function countLinkedPatients(hospitalId, { search, status, includeShared =
 }
 
 async function getPatientCounts(hospitalId, patientId) {
+  const recordAccess = shareRequestModel.hasActiveShareSql({
+    currentHospital: '$1', patient: 'hr.patient_id', ownerHospital: 'hr.hospital_id',
+  });
+  const prescriptionAccess = shareRequestModel.hasActiveShareSql({
+    currentHospital: '$1', patient: 'pr.patient_id', ownerHospital: 'pr.hospital_id',
+  });
   const { rows } = await pool.query(
     `SELECT
-       (SELECT COUNT(*)::int
-        FROM hospital_records
-        WHERE hospital_id = $1 AND patient_id = $2 AND deleted_at IS NULL) AS records,
-       (SELECT COUNT(*)::int
-        FROM prescriptions
-        WHERE hospital_id = $1 AND patient_id = $2 AND deleted_at IS NULL) AS prescriptions`,
+       (SELECT COUNT(*)::int FROM hospital_records hr
+        WHERE hr.patient_id=$2 AND hr.deleted_at IS NULL
+          AND (hr.hospital_id=$1 OR (${recordAccess}))) AS records,
+       (SELECT COUNT(*)::int FROM prescriptions pr
+        WHERE pr.patient_id=$2 AND pr.deleted_at IS NULL
+          AND (pr.hospital_id=$1 OR (${prescriptionAccess}))) AS prescriptions`,
     [hospitalId, patientId]
   );
-
   return rows[0];
 }
 

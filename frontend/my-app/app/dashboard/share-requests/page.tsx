@@ -19,7 +19,7 @@ export default async function ShareRequestsPage() {
         description="Manage approved hospital connections and individual patient sharing."
       />
       {can(session.role, "share:manage") ? (
-        <div className="mt-6"><HospitalConnectionsBoard /></div>
+        <div className="mt-6"><HospitalConnectionsBoard hospitalId={session.hospital.id} /></div>
       ) : null}
       <div className="mt-6">
         <ShareRequestsBoard canManage={can(session.role, "share:manage")} />

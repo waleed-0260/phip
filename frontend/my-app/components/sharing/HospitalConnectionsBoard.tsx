@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/format";
 
 const STATUSES = ["", "pending", "approved", "rejected", "revoked"] as const;
 
-export default function HospitalConnectionsBoard() {
+export default function HospitalConnectionsBoard({ hospitalId }: { hospitalId: number }) {
   const [tab, setTab] = useState<"incoming" | "outgoing" | "all">("incoming");
   const [status, setStatus] = useState("");
   const [requests, setRequests] = useState<HospitalConnection[]>([]);
@@ -84,9 +84,9 @@ export default function HospitalConnectionsBoard() {
                 <td className="pr-4">{formatDateTime(row.requested_at)}</td>
                 <td className="py-3">
                   <div className="flex flex-wrap gap-2">
-                    {row.status === "pending" && tab !== "outgoing" && (
+                    {row.status === "pending" && row.receiving_hospital_id === hospitalId && (
                       <>
-                        <button disabled={working !== null || tab === "all" && row.receiving_hospital_id === row.requesting_hospital_id}
+                        <button disabled={working !== null}
                           className={buttonStyles("solid", "px-2 py-1")} onClick={() => void act(row, "approve")}>Approve</button>
                         <button disabled={working !== null} className={buttonStyles("outline", "px-2 py-1")}
                           onClick={() => void act(row, "reject")}>Reject</button>
@@ -96,7 +96,7 @@ export default function HospitalConnectionsBoard() {
                       <button disabled={working !== null} className={buttonStyles("outline", "px-2 py-1")}
                         onClick={() => void act(row, "revoke")}>Revoke access</button>
                     )}
-                    {["rejected", "revoked"].includes(row.status) && tab === "outgoing" && (
+                    {["rejected", "revoked"].includes(row.status) && row.requesting_hospital_id === hospitalId && (
                       <button disabled={working !== null} className={buttonStyles("outline", "px-2 py-1")}
                         onClick={() => void act(row, "request")}>Request again</button>
                     )}

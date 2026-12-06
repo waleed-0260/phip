@@ -77,6 +77,6 @@ CREATE TABLE IF NOT EXISTS hospital_users (
   UNIQUE (id, hospital_id)          -- later lets other tables prove "this user belongs to this hospital"
 );
 
--- one email = one account in the whole platform (login needs only email + password)
-CREATE UNIQUE INDEX IF NOT EXISTS uq_hospital_users_email ON hospital_users (lower(email));
+-- Only active staff identities must be globally unique. Historical inactive addresses remain reusable.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_hospital_users_active_email ON hospital_users (lower(email)) WHERE status='active';
 CREATE INDEX IF NOT EXISTS idx_hospital_users_hospital ON hospital_users (hospital_id, role);
