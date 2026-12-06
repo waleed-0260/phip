@@ -19,7 +19,7 @@ async function findByEmail(email) {
   const { rows } = await pool.query(
     `SELECT ${PUBLIC_COLUMNS}
      FROM hospital_users
-     WHERE LOWER(email) = LOWER($1)
+     WHERE LOWER(email) = LOWER($1) AND status = 'active'
      LIMIT 1`,
     [email]
   );
@@ -59,7 +59,7 @@ async function findByLogin({ email, hospitalName, role }) {
 
 async function findByIdForHospital(id, hospitalId) {
   const { rows } = await pool.query(
-    `SELECT ${PUBLIC_COLUMNS}, is_platform_admin
+    `SELECT ${PUBLIC_COLUMNS}, is_platform_admin, session_version
      FROM hospital_users
      WHERE id = $1 AND hospital_id = $2 AND status = 'active'`,
     [id, hospitalId]
@@ -94,8 +94,8 @@ async function countByHospital(hospitalId) {
 async function updateRole(id, hospitalId, role) {
   const { rows } = await pool.query(
     `UPDATE hospital_users
-     SET role = $3, updated_at = NOW()
-     WHERE id = $1 AND hospital_id = $2
+     SET role = $3, session_version = session_version + 1, updated_at = NOW()
+     WHERE id = $1 AND hospital_id = $2 AND status = 'active' AND is_platform_admin = FALSE
      RETURNING ${PUBLIC_COLUMNS}`,
     [id, hospitalId, role]
   );
@@ -106,8 +106,8 @@ async function updateRole(id, hospitalId, role) {
 async function deactivateUser(id, hospitalId) {
   const { rows } = await pool.query(
     `UPDATE hospital_users
-     SET status = 'inactive', updated_at = NOW()
-     WHERE id = $1 AND hospital_id = $2
+     SET status = 'inactive', session_version = session_version + 1, updated_at = NOW()
+     WHERE id = $1 AND hospital_id = $2 AND status = 'active' AND is_platform_admin = FALSE
      RETURNING ${PUBLIC_COLUMNS}`,
     [id, hospitalId]
   );
