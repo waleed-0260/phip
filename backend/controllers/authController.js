@@ -57,7 +57,7 @@ async function sendHospitalVerificationCode(req, res, next) {
       return res.status(409).json({ message: 'This email is already registered' });
     }
 
-    const result = await requestOtp(email);
+    const result = await requestOtp(email, req.env || globalThis.__cfEnv);
     if (!result.ok) {
       return res.status(429).json({
         message: 'Please wait before requesting another code',
@@ -85,7 +85,10 @@ async function verifyHospitalVerificationCode(req, res, next) {
       return res.status(400).json({ message: 'Verification code must be 6 digits' });
     }
 
-    const result = await verifyOtp(email, code);
+    const result = await verifyOtp(email, code, req.env || globalThis.__cfEnv);
+    if (result.status === 'not_found') {
+      return res.status(400).json({ message: 'No active code. Request a new code.' });
+    }
     if (result.status === 'expired') {
       return res.status(400).json({ message: 'Verification code expired. Request a new code.' });
     }

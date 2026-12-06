@@ -1,23 +1,31 @@
-
 {
-  "name": "phip-api",
-  "main": "worker.mjs",
-  "compatibility_date": "2025-09-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "vars": {
-    "SMTP_HOST":"smtp.gmail.com",
-    "SMTP_PORT":"465",
-    "SMTP_USER":"waleedahsandev@gmail.com",
-    "SMTP_PASS":"izkmbczsvkkdcoqi",
-    "MAIL_FROM":"Pakistan Health Information Platform <waleedahsandev@gmail.com>",
-    "OTP_SECRET":"xccjb0rNAKiRLd8ghx0GZAOPNjRAnSVjCW5eO7a3aYE=",
-    "DB_SSL": "true",
-    "JWT_SECRET":"SgK22KTS0cFSZakIoJzXxEwE2SEPT40epYgiPPaxwjeLwSqZ1FDxZ9uWCAvSSC8P",
-    "JWT_EXPIRES_IN": "7d",
-    "NODE_ENV": "production",
-    "FRONTEND_URL": "http://localhost:3000",
-    "ADMIN_URL": "https://phip-uzw4.vercel.app/",
-    "EMAIL_VERIFY_JWT_SECRET":"7o8tf2yQExiN4Gq4IcXy+oETQinoyg9FOXqWMyJcHiQ=",
-    "PATIENT_ID_HMAC_SECRET":"@##Hhih^&^Hhs^bs"
-  }
+	"name": "phip-api",
+	"main": "worker.mjs",
+	"compatibility_date": "2025-09-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"kv_namespaces": [
+		{
+			"binding": "OTP_KV",
+			"id": "9ec50834284d4f5aad91ee31acb5c074",
+			"remote": true
+		}
+	],
+	"vars": {
+		"SMTP_HOST": "smtp.gmail.com",
+		"SMTP_PORT": "465",
+		"SMTP_USER": "waleedahsandev@gmail.com",
+		"SMTP_PASS": "izkmbczsvkkdcoqi",
+		"MAIL_FROM": "Pakistan Health Information Platform <waleedahsandev@gmail.com>",
+		"OTP_SECRET": "xccjb0rNAKiRLd8ghx0GZAOPNjRAnSVjCW5eO7a3aYE=",
+		"DB_SSL": "true",
+		"JWT_SECRET": "SgK22KTS0cFSZakIoJzXxEwE2SEPT40epYgiPPaxwjeLwSqZ1FDxZ9uWCAvSSC8P",
+		"JWT_EXPIRES_IN": "7d",
+		"NODE_ENV": "production",
+		"FRONTEND_URL": "https://phip-frontend-two.vercel.app/",
+		"ADMIN_URL": "https://phip-uzw4.vercel.app/",
+		"EMAIL_VERIFY_JWT_SECRET": "7o8tf2yQExiN4Gq4IcXy+oETQinoyg9FOXqWMyJcHiQ=",
+		"PATIENT_ID_HMAC_SECRET": "@##Hhih^&^Hhs^bs"
+	}
 }

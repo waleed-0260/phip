@@ -1,6 +1,7 @@
-const crypto = require('crypto');
+﻿const crypto = require('crypto');
 const express = require('express');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const { CloudflareKvRateLimitStore } = require('../utils/rateLimitStore');
 const {
   register,
   login,
@@ -52,6 +53,7 @@ const sendCodeLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:send-code'),
   message: { message: 'Too many code requests. Please try again in 15 minutes.' },
   keyGenerator: (req) => accountKey('otp', req.body?.email) || ipKey(req),
 });
@@ -61,6 +63,7 @@ const adminLoginLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:admin-login'),
   message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
   keyGenerator: (req) => accountKey('admin-login', req.body?.email) || ipKey(req),
 });
@@ -70,6 +73,7 @@ const forgotPasswordAccountLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:forgot-account'),
   message: { message: 'Too many attempts. Please try again later.' },
   keyGenerator: (req) =>
     accountKey('forgot', req.body?.email) ||
@@ -82,6 +86,7 @@ const forgotPasswordLicenseLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:forgot-license'),
   message: { message: 'Too many attempts. Please try again later.' },
   keyGenerator: (req) => {
     const licenseNumber = String(req.body?.licenseNumber || '').trim().toLowerCase();
@@ -94,6 +99,7 @@ const resetPasswordLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:reset-password'),
   message: { message: 'Too many attempts. Please try again later.' },
   keyGenerator: (req) => resetTokenKey(req) || 'reset:unidentified',
 });
@@ -103,6 +109,7 @@ const loginLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:login'),
   message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
   keyGenerator: (req) => accountKey('login', req.body?.licenseNumber) || ipKey(req),
 });
@@ -112,6 +119,7 @@ const staffLoginLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:staff-login'),
   message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
   keyGenerator: (req) => accountKey('staff-login', req.body?.email) || ipKey(req),
 });
@@ -121,6 +129,7 @@ const registerLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:register'),
   message: { message: 'Too many registration attempts. Please try again in 15 minutes.' },
   keyGenerator: (req) => accountKey('register', req.body?.email) || ipKey(req),
 });
@@ -130,6 +139,7 @@ const verifyCodeLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  store: new CloudflareKvRateLimitStore('rl:verify-code'),
   message: { message: 'Too many verification attempts. Please try again in 15 minutes.' },
   keyGenerator: (req) => accountKey('verify', req.body?.email) || ipKey(req),
 });
