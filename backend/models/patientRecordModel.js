@@ -7,7 +7,7 @@ const RECORD_COLUMNS = `
 `;
 
 function sharedAccess({ hospital, patient, source }) {
-  return shareRequestModel.hasActiveShareSql({
+  return shareRequestModel.hasActiveHospitalConnectionSql({
     currentHospital: hospital,
     patient,
     ownerHospital: source,

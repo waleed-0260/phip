@@ -128,7 +128,7 @@ async function versions(req, res, next) {
   if (!parsed) return;
   const { patientId, recordId } = parsed;
   try {
-    const shared = shareRequestModel.hasActiveShareSql({
+    const shared = shareRequestModel.hasActiveHospitalConnectionSql({
       currentHospital: '$2', patient: '$3', ownerHospital: 'hr.hospital_id',
     });
     const { rows: history } = await pool.query(

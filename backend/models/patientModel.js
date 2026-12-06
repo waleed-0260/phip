@@ -332,7 +332,7 @@ async function countLinkedPatients(hospitalId, { search, status, includeShared =
 }
 
 async function getPatientCounts(hospitalId, patientId) {
-  const recordAccess = shareRequestModel.hasActiveShareSql({
+  const recordAccess = shareRequestModel.hasActiveHospitalConnectionSql({
     currentHospital: '$1', patient: 'hr.patient_id', ownerHospital: 'hr.hospital_id',
   });
   const prescriptionAccess = shareRequestModel.hasActiveShareSql({

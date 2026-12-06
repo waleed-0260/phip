@@ -15,7 +15,7 @@ const UPDATABLE_FIELDS = {
 };
 
 function sharePredicate(hospitalPlaceholder) {
-  return shareRequestModel.hasActiveShareSql({
+  return shareRequestModel.hasActiveHospitalConnectionSql({
     currentHospital: hospitalPlaceholder,
     patient: 'hr.patient_id',
     ownerHospital: 'hr.hospital_id',
