@@ -112,7 +112,9 @@ async function updateUserRole(req, res, next) {
       return res.status(404).json({ message: 'Staff account not found' });
     }
 
+    if (existing.is_platform_admin) return res.status(403).json({ message: 'Platform administrator accounts cannot be modified here' });
     const staff = await hospitalUserModel.updateRole(userId, req.hospital.id, role);
+    if (!staff) return res.status(409).json({ message: 'Staff account changed; refresh and retry' });
 
     await recordAudit({
       hospitalId: req.hospital.id,
@@ -144,7 +146,9 @@ async function deleteUser(req, res, next) {
       return res.status(404).json({ message: 'Staff account not found' });
     }
 
+    if (existing.is_platform_admin) return res.status(403).json({ message: 'Platform administrator accounts cannot be modified here' });
     const staff = await hospitalUserModel.deactivateUser(userId, req.hospital.id);
+    if (!staff) return res.status(409).json({ message: 'Staff account changed; refresh and retry' });
 
     await recordAudit({
       hospitalId: req.hospital.id,
