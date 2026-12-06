@@ -80,7 +80,7 @@ async function findByIdForPatient(hospitalId, patientId, recordId) {
   return rows[0] || null;
 }
 
-async function createRecord(data) {
+async function createRecord(data, connection = pool) {
   const {
     hospitalId,
     patientId,
@@ -92,7 +92,7 @@ async function createRecord(data) {
     details,
   } = data;
 
-  const { rows } = await pool.query(
+  const { rows } = await connection.query(
     `INSERT INTO hospital_records
        (hospital_id, patient_id, patient_name, patient_identifier, record_type,
         description, status, details)

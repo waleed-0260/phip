@@ -393,45 +393,75 @@ async function listPatientRecords(req, res, next) {
 async function createPatientRecord(req, res, next) {
   try {
     const patientId = parsePatientId(req, res);
-    if (!patientId) {
-      return undefined;
-    }
+    if (!patientId) return undefined;
 
-    const linked = await patientModel.getLinkedPatient(req.hospital.id, patientId);
-    if (!linked) {
-      return res.status(404).json({ message: 'Patient not found' });
-    }
+    const linked = await patientModel.getAccessiblePatient(req.hospital.id, patientId);
+    if (!linked) return res.status(404).json({ message: 'Patient not found' });
 
     const recordType = cleanString(req.body.record_type);
-    if (!recordType) {
-      return res.status(400).json({ message: 'record_type is required' });
+    if (!recordType || recordType.length > 120) {
+      return res.status(400).json({ message: 'record_type must be 1-120 characters' });
     }
-
     const description = validateOptionalText(req.body.description, {
-      field: 'description',
-      maxLength: 10000,
+      field: 'description', maxLength: 10000,
     });
     const status = validateRecordStatus(req.body.status);
     const details = validateDetails(req.body.details);
+    const needsSharedLink = linked.link.hospital_id !== req.hospital.id;
 
-    const record = await patientRecordModel.createRecord({
-      hospitalId: req.hospital.id,
-      patientId,
-      patientName: linked.patient.full_name,
-      patientIdentifier: linked.patient.phip_id,
-      recordType,
-      description,
-      status,
-      details,
-    });
+    const client = await pool.connect();
+    let record;
+    try {
+      await client.query('BEGIN');
+      if (needsSharedLink) {
+        // Patient-specific read grants never implicitly permit writing.
+        const sourceHospitalId = linked.link.hospital_id;
+        const permission = await client.query(
+          `SELECT hc.id FROM hospital_connections hc
+           JOIN hospitals source_h ON source_h.id=$2 AND source_h.status='approved'
+           JOIN hospitals actor_h ON actor_h.id=$1 AND actor_h.status='approved'
+           WHERE hc.status='approved'
+             AND ((hc.requesting_hospital_id=$1 AND hc.receiving_hospital_id=$2)
+               OR (hc.receiving_hospital_id=$1 AND hc.requesting_hospital_id=$2))
+           FOR SHARE OF hc, source_h, actor_h`,
+          [req.hospital.id, sourceHospitalId]
+        );
+        if (!permission.rows.length) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({ message: 'Hospital write access has not been approved' });
+        }
+        await patientModel.ensureHospitalLink(client, req.hospital.id, patientId, 'treating');
+      }
 
-    await recordAudit({
-      hospitalId: req.hospital.id,
-      action: 'record.created',
-      entityType: 'record',
-      entityId: record.id,
-      details: { patientId, recordType },
-    });
+      record = await patientRecordModel.createRecord({
+        hospitalId: req.hospital.id, patientId,
+        patientName: linked.patient.full_name,
+        patientIdentifier: linked.patient.phip_id,
+        recordType, description, status, details,
+      }, client);
+
+      const actorStaffId = req.staff?.id ?? null;
+      const detail = JSON.stringify({
+        patientId, recordType, actorHospitalId: req.hospital.id,
+        actorStaffId, sharedConnection: needsSharedLink,
+      });
+      await client.query(
+        `INSERT INTO hospital_audit_logs (hospital_id, action, entity_type, entity_id, details)
+         VALUES ($1,'record.created','record',$2,$3::jsonb)`,
+        [req.hospital.id, record.id, detail]
+      );
+      if (needsSharedLink) {
+        await client.query(
+          `INSERT INTO hospital_audit_logs (hospital_id, action, entity_type, entity_id, details)
+           VALUES ($1,'record.shared_created','record',$2,$3::jsonb)`,
+          [linked.link.hospital_id, record.id, detail]
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw err;
+    } finally { client.release(); }
 
     return res.status(201).json({ record });
   } catch (err) {
