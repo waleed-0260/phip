@@ -9,6 +9,7 @@ function signToken(hospital, staff = null) {
 
   if (staff) {
     payload.staffId = staff.id;
+    payload.sessionVersion = staff.session_version;
   }
 
   return jwt.sign(payload, process.env.JWT_SECRET, {
