@@ -1,3 +1,4 @@
+const auditModel = require('../models/auditModel');
 const pool = require('../config/db');
 const { nationalAccessSql } = require('../models/nationalConsentModel');
 const {
@@ -86,19 +87,14 @@ async function update(req, res, next) {
                  status, details, version, created_at, updated_at`,
       values
     );
-    const detail = JSON.stringify({
-      actorHospitalId, actorStaffId, ownerHospitalId: original.hospital_id,
-      patientId, fields: Object.keys(updates),
-      previousVersion: original.version,
-    });
-    for (const hospitalId of new Set([actorHospitalId, original.hospital_id])) {
-      await client.query(
-        `INSERT INTO hospital_audit_logs
-            (hospital_id, action, entity_type, entity_id, details)
-         VALUES ($1,'record.versioned_update','record',$2,$3::jsonb)`,
-        [hospitalId, recordId, detail]
-      );
-    }
+    await auditModel.log({
+      hospitalId: actorHospitalId,
+      action: 'record.versioned_update',
+      entityType: 'record',
+      entityId: recordId,
+      actor: auditModel.actorFor(req),
+      details: { patientId, fields: Object.keys(updates), previousVersion: original.version },
+    }, client);
     await client.query('COMMIT');
     return res.json({ record: result.rows[0], message: 'Record updated with version history' });
   } catch (err) {
@@ -133,6 +129,10 @@ async function versions(req, res, next) {
       [recordId, req.hospital.id, patientId]
     );
     if (!accessible.length) return res.status(404).json({ message: 'Record not found' });
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'record.history_read', entityType: 'record',
+      entityId: recordId, actor: auditModel.actorFor(req),
+    });
     return res.json({ versions: history });
   } catch (err) { return next(err); }
 }

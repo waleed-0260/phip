@@ -1,3 +1,4 @@
+const auditModel = require('../models/auditModel');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const hospitalModel = require('../models/hospitalModel');
@@ -262,6 +263,17 @@ async function register(req, res, next) {
   }
 }
 
+async function logSignIn(hospital, staff) {
+  try {
+    await auditModel.log({
+      hospitalId: hospital.id, action: 'auth.signed_in', entityType: 'account',
+      actor: auditModel.actorFor({ hospital, staff, role: staff?.role ?? 'admin' }),
+    });
+  } catch (err) {
+    console.error('Failed to write sign-in audit event:', err.message);
+  }
+}
+
 async function login(req, res, next) {
   try {
     const { licenseNumber, password } = req.body;
@@ -283,6 +295,7 @@ async function login(req, res, next) {
       return res.status(blocked.status).json(blocked.body);
     }
 
+    await logSignIn(hospital, null);
     return res.status(200).json({ token: signToken(hospital), hospital });
   } catch (err) {
     next(err);
@@ -343,6 +356,7 @@ async function staffLogin(req, res, next) {
     // Remove password hash before sending response
     delete staff.password_hash;
 
+    await logSignIn(hospital, staff);
     return res.status(200).json({
       message: 'Login successful',
       token: signToken(hospital, staff),
@@ -384,6 +398,7 @@ async function adminLogin(req, res, next) {
 
     delete staff.password_hash;
 
+    await logSignIn(hospital, staff);
     return res.status(200).json({
       message: 'Login successful',
       token: signToken(hospital, staff),

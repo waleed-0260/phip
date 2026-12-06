@@ -33,9 +33,9 @@ function parseHospitalId(req, res) {
   return hospitalId;
 }
 
-async function recordAudit(data) {
+async function recordAudit(req, data) {
   try {
-    await auditModel.log(data);
+    await auditModel.log({ ...data, actor: auditModel.actorFor(req) });
   } catch (err) {
     console.error('Failed to write audit log:', err.message);
   }
@@ -120,7 +120,7 @@ async function approveHospital(req, res, next) {
       reviewedBy: req.staff?.id ?? null,
     });
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId,
       action: 'hospital.approved',
       entityType: 'hospital',
@@ -174,7 +174,7 @@ async function rejectHospital(req, res, next) {
       reviewedBy: req.staff?.id ?? null,
     });
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId,
       action: 'hospital.rejected',
       entityType: 'hospital',

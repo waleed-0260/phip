@@ -37,6 +37,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               >
                 Hospitals
               </Link>
+              <Link
+                href="/activity"
+                className="rounded-md px-3 py-1.5 text-sm text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                Activity
+              </Link>
             </nav>
           </div>
           <div className="flex items-center gap-3">

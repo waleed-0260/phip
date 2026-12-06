@@ -87,10 +87,10 @@ export type Prescription = {
 
 export type AuditLog = {
   id: number;
-  action: string;
-  entityType: string;
-  entityId: number | null;
-  details: Record<string, unknown>;
+  summary: string;
+  actorName: string | null;
+  actorRole: string | null;
+  hospitalName: string;
   createdAt: string;
 };
 
@@ -182,15 +182,6 @@ export type ApiPrescriptionRow = {
   issuing_hospital_name?: string | null;
   is_shared?: boolean;
   items: ApiPrescriptionItem[];
-};
-
-export type ApiAuditRow = {
-  id: number;
-  action: string;
-  entity_type: string;
-  entity_id: number | null;
-  details: Record<string, unknown>;
-  created_at: string;
 };
 
 export type ApiStats = {

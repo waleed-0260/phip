@@ -8,12 +8,12 @@ async function recordDenial(req, permission) {
       action: 'access.denied',
       entityType: 'permission',
       entityId: null,
+      actor: auditModel.actorFor(req),
       details: {
         permission,
         role: req.role ?? null,
         staffId: req.staff?.id ?? null,
         staffName: req.staff?.name ?? null,
-        path: req.originalUrl,
         method: req.method,
         timestamp: new Date().toISOString(),
       },

@@ -1,55 +1,46 @@
 const auditModel = require('../models/auditModel');
-
-const ALLOWED_EVENT_ACTIONS = new Set([
-  'patient.viewed',
-  'record.viewed',
-  'prescription.viewed',
-  'access.denied',
-]);
+const { can, PERMISSIONS } = require('../constants/permissions');
+const { recordDenial } = require('../middleware/requirePermission');
 
 async function createEvent(req, res, next) {
-  const action = typeof req.body.action === 'string' ? req.body.action.trim() : '';
-  if (!ALLOWED_EVENT_ACTIONS.has(action)) {
-    return res.status(400).json({ message: 'Unsupported audit action' });
+  const permission = req.body.details?.permission;
+  if (req.body.action !== 'access.denied' || !PERMISSIONS.includes(permission) || can(req.role, permission)) {
+    return res.status(400).json({ message: 'Unsupported audit event' });
   }
-
-  const entityType = typeof req.body.entityType === 'string' ? req.body.entityType.trim() : '';
-  if (!entityType) {
-    return res.status(400).json({ message: 'entityType is required' });
-  }
-
-  const rawEntityId = req.body.entityId;
-  const entityId = Number(rawEntityId);
-  const safeEntityId =
-    rawEntityId !== undefined && rawEntityId !== null && rawEntityId !== '' &&
-    Number.isInteger(entityId) && entityId > 0
-      ? entityId
-      : null;
-
-  const details =
-    req.body.details && typeof req.body.details === 'object' && !Array.isArray(req.body.details)
-      ? req.body.details
-      : {};
 
   try {
-    await auditModel.log({
-      hospitalId: req.hospital.id,
-      action,
-      entityType,
-      entityId: safeEntityId,
-      details: {
-        ...details,
-        actorId: req.staff?.id ?? null,
-        actorName: req.staff?.name ?? null,
-        role: req.role ?? null,
-        timestamp: new Date().toISOString(),
-      },
-    });
-
+    await recordDenial(req, permission);
     return res.status(201).json({ ok: true });
   } catch (err) {
     return next(err);
   }
 }
 
-module.exports = { createEvent };
+async function listHospitalActivity(req, res, next) {
+  try {
+    const hospitalWide = can(req.role, 'audit:read');
+    if (!hospitalWide && !req.staff) return res.sendStatus(403);
+
+    return res.json(await auditModel.listActivity({
+      hospitalId: req.hospital.id,
+      staffId: hospitalWide ? undefined : req.staff.id,
+      limit: req.query.limit,
+      offset: req.query.offset,
+    }));
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function listPlatformActivity(req, res, next) {
+  try {
+    return res.json(await auditModel.listActivity({
+      limit: req.query.limit,
+      offset: req.query.offset,
+    }));
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = { createEvent, listHospitalActivity, listPlatformActivity };

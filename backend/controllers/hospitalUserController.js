@@ -41,9 +41,9 @@ function handleKnownError(err, res, next) {
   return next(err);
 }
 
-async function recordAudit(data) {
+async function recordAudit(req, data) {
   try {
-    await auditModel.log(data);
+    await auditModel.log({ ...data, actor: auditModel.actorFor(req) });
   } catch (err) {
     console.error('Failed to write audit log:', err.message);
   }
@@ -85,7 +85,7 @@ async function createUser(req, res, next) {
       role,
     });
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'hospital_user.created',
       entityType: 'hospital_user',
@@ -116,7 +116,7 @@ async function updateUserRole(req, res, next) {
     const staff = await hospitalUserModel.updateRole(userId, req.hospital.id, role);
     if (!staff) return res.status(409).json({ message: 'Staff account changed; refresh and retry' });
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'hospital_user.role_updated',
       entityType: 'hospital_user',
@@ -150,7 +150,7 @@ async function deleteUser(req, res, next) {
     const staff = await hospitalUserModel.deactivateUser(userId, req.hospital.id);
     if (!staff) return res.status(409).json({ message: 'Staff account changed; refresh and retry' });
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'hospital_user.deactivated',
       entityType: 'hospital_user',

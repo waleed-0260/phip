@@ -27,7 +27,6 @@ async function recordSharedPrescriptionReads({ patientId, readerHospitalId, owne
       details: { patientId, readerHospitalId, ownerHospitalId },
     };
 
-    await recordAudit({ ...audit, hospitalId: readerHospitalId });
     await recordAudit({ ...audit, hospitalId: ownerHospitalId });
   }
 }

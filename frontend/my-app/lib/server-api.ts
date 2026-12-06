@@ -7,7 +7,6 @@ import { readToken } from "@/lib/auth-cookie";
 import { requirePermission } from "@/lib/auth/require";
 import { can } from "@/lib/permissions";
 import type {
-  ApiAuditRow,
   ApiLink,
   ApiPatientDetail,
   ApiPatientRow,
@@ -221,24 +220,13 @@ function mapPrescription(row: ApiPrescriptionRow): Prescription {
   };
 }
 
-function mapAudit(row: ApiAuditRow): AuditLog {
-  return {
-    id: row.id,
-    action: row.action,
-    entityType: row.entity_type,
-    entityId: row.entity_id ?? null,
-    details: row.details ?? {},
-    createdAt: row.created_at,
-  };
-}
-
 export async function getDashboard(): Promise<DashboardData> {
   const session = await requirePermission("dashboard:view");
   const data = await apiGet<{
     hospital: Hospital;
     stats: DashboardData["stats"];
     recentRecords: ApiRecordRow[];
-    recentActivity: ApiAuditRow[];
+    recentActivity: AuditLog[];
   }>(
     hospitalPath(session, "/dashboard"),
   );
@@ -250,7 +238,7 @@ export async function getDashboard(): Promise<DashboardData> {
     ownerName: data.hospital.owner_name,
     location: `${data.hospital.city}, ${data.hospital.province}`,
     recentRecords: (data.recentRecords ?? []).map(mapRecord),
-    recentActivity: (data.recentActivity ?? []).map(mapAudit),
+    recentActivity: data.recentActivity ?? [],
   };
 }
 
@@ -448,14 +436,14 @@ export async function getAudit(filters: ListFilters = {}): Promise<{
   logs: AuditLog[];
   pagination: Pagination;
 }> {
-  const session = await requirePermission("audit:read");
+  const session = await requirePermission("dashboard:view");
   const data = await apiGet<{
-    logs: ApiAuditRow[];
+    logs: AuditLog[];
     pagination: Pagination;
   }>(hospitalPath(session, `/audit${queryString(filters)}`));
 
   return {
-    logs: (data.logs ?? []).map(mapAudit),
+    logs: data.logs ?? [],
     pagination: data.pagination,
   };
 }

@@ -32,9 +32,9 @@ function normalizeOffset(value) {
   return offset;
 }
 
-async function recordAudit(data) {
+async function recordAudit(req, data) {
   try {
-    await auditModel.log(data);
+    await auditModel.log({ ...data, actor: auditModel.actorFor(req) });
   } catch (err) {
     console.error('Failed to write audit log:', err.message);
   }
@@ -44,7 +44,7 @@ async function getDashboard(req, res, next) {
   try {
     const hospitalId = req.hospital.id;
     const canReadRecords = can(req.role, 'record:read');
-    const canReadAudit = can(req.role, 'audit:read');
+    const staffId = can(req.role, 'audit:read') ? undefined : req.staff?.id;
 
     const [
       recordStats,
@@ -67,7 +67,7 @@ async function getDashboard(req, res, next) {
         orderBy: 'created',
         includeShared: false,
       }),
-      canReadAudit ? auditModel.listByHospital(hospitalId, { limit: 5 }) : Promise.resolve([]),
+      auditModel.listActivity({ hospitalId, staffId, limit: 5, includeTotal: false }),
     ]);
 
     return res.status(200).json({
@@ -79,7 +79,7 @@ async function getDashboard(req, res, next) {
         total_prescriptions: totalPrescriptions,
       },
       recentRecords,
-      recentActivity,
+      recentActivity: recentActivity.logs,
     });
   } catch (err) {
     next(err);
@@ -119,7 +119,7 @@ async function updateProfile(req, res, next) {
       return res.status(404).json({ message: 'Hospital not found' });
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: hospital.id,
       action: 'profile.updated',
       entityType: 'hospital',
@@ -152,6 +152,10 @@ async function listRecords(req, res, next) {
       recordModel.countByHospital(hospitalId, { status }),
     ]);
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'record.list_read', entityType: 'record',
+      entityId: null, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({
       records,
       pagination: {
@@ -177,6 +181,10 @@ async function getRecord(req, res, next) {
       return res.status(404).json({ message: 'Record not found' });
     }
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'record.viewed', entityType: 'record',
+      entityId: record.id, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({ record });
   } catch (err) {
     next(err);
@@ -210,7 +218,7 @@ async function createRecord(req, res, next) {
       status,
     });
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'record.created',
       entityType: 'record',
@@ -266,7 +274,7 @@ async function updateRecord(req, res, next) {
       return res.status(404).json({ message: 'Record not found' });
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'record.updated',
       entityType: 'record',
@@ -292,7 +300,7 @@ async function deleteRecord(req, res, next) {
       return res.status(404).json({ message: 'Record not found' });
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'record.deleted',
       entityType: 'record',
@@ -301,32 +309,6 @@ async function deleteRecord(req, res, next) {
     });
 
     return res.status(200).json({ message: 'Record deleted', record });
-  } catch (err) {
-    next(err);
-  }
-}
-
-async function listAudit(req, res, next) {
-  try {
-    const hospitalId = req.hospital.id;
-    const { limit, offset } = req.query;
-
-    const safeLimit = normalizeLimit(limit);
-    const safeOffset = normalizeOffset(offset);
-
-    const [logs, total] = await Promise.all([
-      auditModel.listByHospital(hospitalId, { limit: safeLimit, offset: safeOffset }),
-      auditModel.countByHospital(hospitalId),
-    ]);
-
-    return res.status(200).json({
-      logs,
-      pagination: {
-        total,
-        limit: safeLimit,
-        offset: safeOffset,
-      },
-    });
   } catch (err) {
     next(err);
   }
@@ -341,5 +323,4 @@ module.exports = {
   createRecord,
   updateRecord,
   deleteRecord,
-  listAudit,
 };

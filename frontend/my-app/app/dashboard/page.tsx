@@ -141,7 +141,7 @@ export default async function DashboardPage() {
                 href="/dashboard/audit"
                 className="text-sm font-semibold text-green underline underline-offset-4"
               >
-                Audit log
+                View activity
               </Link>
             }
           >
@@ -149,13 +149,11 @@ export default async function DashboardPage() {
               {recentActivity.map((entry) => (
                 <li key={entry.id} className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-mono text-xs font-semibold text-green">
-                      {entry.action}
+                    <p className="text-sm font-semibold text-green">
+                      {entry.summary ?? "An earlier activity was recorded."}
                     </p>
                     <p className="mt-1 truncate text-xs text-green-70">
-                      {typeof entry.details.patientName === "string"
-                        ? entry.details.patientName
-                        : entry.entityType}
+                      {entry.actorName ?? "Actor unavailable"}
                     </p>
                   </div>
                   <time

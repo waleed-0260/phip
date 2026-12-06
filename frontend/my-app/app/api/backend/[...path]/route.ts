@@ -23,7 +23,7 @@ function permissionFor(path: string[], method: string): Permission | null {
     case "profile":
       return "hospital:manage";
     case "audit":
-      return "audit:read";
+      return "dashboard:view";
     case "roles":
     case "users":
       return "roles:manage";

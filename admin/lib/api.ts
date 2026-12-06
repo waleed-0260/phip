@@ -138,3 +138,19 @@ export async function rejectHospital(id: number, reason: string): Promise<Hospit
     token: getToken(),
   });
 }
+
+export type ActivityPage = {
+  logs: {
+    id: number;
+    summary: string;
+    actorName: string | null;
+    hospitalName: string;
+    createdAt: string;
+  }[];
+  pagination: { total: number };
+};
+
+export function listActivity(limit: number, offset: number): Promise<ActivityPage> {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return request<ActivityPage>(`/api/admin/audit?${query}`, { token: getToken() });
+}

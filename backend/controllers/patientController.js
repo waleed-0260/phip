@@ -55,9 +55,9 @@ function publicPatient(patient, hospitalId) {
   };
 }
 
-async function recordAudit(data) {
+async function recordAudit(req, data) {
   try {
-    await auditModel.log(data);
+    await auditModel.log({ ...data, actor: auditModel.actorFor(req) });
   } catch (err) {
     console.error('Failed to write audit log:', err.message);
   }
@@ -143,7 +143,7 @@ async function createOrLinkPatient(req, res, next) {
       client.release();
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId,
       action: result.alreadyExisted ? 'patient.linked' : 'patient.registered',
       entityType: 'patient',
@@ -192,6 +192,10 @@ async function updateNationalConsent(req, res, next) {
     const consent = await recordConsent(client, {
       patientId, hospitalId: req.hospital.id, staffId: req.staff.id, status,
     });
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: `patient.consent_${status}`, entityType: 'patient',
+      actor: auditModel.actorFor(req), details: { patientId },
+    }, client);
     await client.query('COMMIT');
     return res.json({ consent });
   } catch (err) {
@@ -222,12 +226,10 @@ async function listPatients(req, res, next) {
       patientModel.countLinkedPatients(hospitalId, { search, status: status || undefined }),
     ]);
 
-    if (patients.length) {
-      await auditModel.log({
-        hospitalId, action: 'patient.list_read', entityType: 'patient',
-        details: { patientIds: patients.map(({ id }) => id), staffId: req.staff?.id ?? null },
-      });
-    }
+    await auditModel.log({
+      hospitalId, action: 'patient.list_read', entityType: 'patient',
+      actor: auditModel.actorFor(req), details: { patientIds: patients.map(({ id }) => id) },
+    });
     return res.status(200).json({
       patients,
       total,
@@ -254,7 +256,7 @@ async function getPatient(req, res, next) {
     const canWriteSharedRecords = can(req.role, 'record:write');
     await auditModel.log({
       hospitalId: req.hospital.id, action: 'patient.read', entityType: 'patient',
-      details: { patientId, staffId: req.staff?.id ?? null },
+      actor: auditModel.actorFor(req), details: { patientId },
     });
     const payload = {
       patient: publicPatient(linked.patient, req.hospital.id),
@@ -332,7 +334,7 @@ async function updatePatient(req, res, next) {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'patient.updated',
       entityType: 'patient',
@@ -388,7 +390,7 @@ async function updatePatientLink(req, res, next) {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'patient.link_updated',
       entityType: 'patient',
@@ -440,6 +442,10 @@ async function listPatientRecords(req, res, next) {
       }),
     ]);
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'record.list_read', entityType: 'record',
+      entityId: null, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({
       records,
       total,
@@ -491,22 +497,22 @@ async function createPatientRecord(req, res, next) {
         recordType, description, status, details,
       }, client);
 
-      const actorStaffId = req.staff?.id ?? null;
-      const detail = JSON.stringify({
-        patientId, recordType, actorHospitalId: req.hospital.id,
-        actorStaffId, sharedConnection: needsSharedLink,
-      });
-      await client.query(
-        `INSERT INTO hospital_audit_logs (hospital_id, action, entity_type, entity_id, details)
-         VALUES ($1,'record.created','record',$2,$3::jsonb)`,
-        [req.hospital.id, record.id, detail]
-      );
+      const event = {
+        hospitalId: req.hospital.id,
+        action: 'record.created',
+        entityType: 'record',
+        entityId: record.id,
+        actor: auditModel.actorFor(req),
+        details: { patientId, sharedConnection: needsSharedLink },
+      };
+      await auditModel.log(event, client);
       if (needsSharedLink) {
-        await client.query(
-          `INSERT INTO hospital_audit_logs (hospital_id, action, entity_type, entity_id, details)
-           VALUES ($1,'record.shared_created','record',$2,$3::jsonb)`,
-          [linked.link.hospital_id, record.id, detail]
-        );
+        await auditModel.log({
+          ...event,
+          hospitalId: linked.link.hospital_id,
+          action: 'record.shared_created',
+          actor: undefined,
+        }, client);
       }
       await client.query('COMMIT');
     } catch (err) {
@@ -546,6 +552,10 @@ async function getPatientRecord(req, res, next) {
       return res.status(404).json({ message: 'Record not found' });
     }
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'record.viewed', entityType: 'record',
+      entityId: record.id, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({ record });
   } catch (err) {
     return handleKnownError(err, res, next);

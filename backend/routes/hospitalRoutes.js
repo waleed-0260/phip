@@ -3,6 +3,7 @@ const { protect } = require('../middleware/auth');
 const { authorizeHospital } = require('../middleware/authorizeHospital');
 const { requirePermission } = require('../middleware/requirePermission');
 const hospitalController = require('../controllers/hospitalController');
+const { listHospitalActivity } = require('../controllers/auditController');
 
 const router = express.Router({ mergeParams: true });
 
@@ -19,6 +20,6 @@ router.get('/records/:recordId', requirePermission('record:read'), hospitalContr
 router.patch('/records/:recordId', requirePermission('record:write'), hospitalController.updateRecord);
 router.delete('/records/:recordId', requirePermission('record:write'), hospitalController.deleteRecord);
 
-router.get('/audit', requirePermission('audit:read'), hospitalController.listAudit);
+router.get('/audit', listHospitalActivity);
 
 module.exports = router;

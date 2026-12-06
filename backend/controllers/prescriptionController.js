@@ -35,9 +35,9 @@ function minimalPatient(patient) {
   };
 }
 
-async function recordAudit(data) {
+async function recordAudit(req, data) {
   try {
-    await auditModel.log(data);
+    await auditModel.log({ ...data, actor: auditModel.actorFor(req) });
   } catch (err) {
     console.error('Failed to write audit log:', err.message);
   }
@@ -164,7 +164,7 @@ async function createForPatient(req, res, next) {
       req.hospital.id
     );
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'prescription.created',
       entityType: 'prescription',
@@ -215,6 +215,10 @@ async function listForPatient(req, res, next) {
 
     const patient = minimalPatient(linked.patient);
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'prescription.list_read', entityType: 'prescription',
+      entityId: null, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({
       prescriptions: prescriptions.map((prescription) => ({ ...prescription, patient })),
       total,
@@ -237,6 +241,10 @@ async function listPrescriptions(req, res, next) {
       prescriptionModel.countByHospital(hospitalId, { search }),
     ]);
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'prescription.list_read', entityType: 'prescription',
+      entityId: null, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({
       prescriptions: prescriptions.map(shapePrescription),
       total,
@@ -262,6 +270,10 @@ async function getPrescription(req, res, next) {
       return res.status(404).json({ message: 'Prescription not found' });
     }
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'prescription.viewed', entityType: 'prescription',
+      entityId: prescription.id, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({ prescription: shapePrescription(prescription) });
   } catch (err) {
     next(err);
@@ -291,6 +303,10 @@ async function getSharedPrescription(req, res, next) {
       });
     }
 
+    await auditModel.log({
+      hospitalId: req.hospital.id, action: 'prescription.viewed', entityType: 'prescription',
+      entityId: prescription.id, actor: auditModel.actorFor(req),
+    });
     return res.status(200).json({ prescription: shapePrescription(prescription) });
   } catch (err) {
     next(err);
@@ -374,7 +390,7 @@ async function updatePrescription(req, res, next) {
       req.hospital.id
     );
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'prescription.updated',
       entityType: 'prescription',
@@ -403,7 +419,7 @@ async function deletePrescription(req, res, next) {
       return res.status(404).json({ message: 'Prescription not found' });
     }
 
-    await recordAudit({
+    await recordAudit(req, {
       hospitalId: req.hospital.id,
       action: 'prescription.deleted',
       entityType: 'prescription',

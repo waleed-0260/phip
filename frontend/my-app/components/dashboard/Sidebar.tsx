@@ -59,9 +59,9 @@ const NAV: NavItem[] = [
   },
   {
     href: "/dashboard/audit",
-    label: "Audit log",
+    label: "Activity",
     icon: ScrollText,
-    permission: "audit:read",
+    permission: "dashboard:view",
   },
   {
     href: "/dashboard/roles",
