@@ -4,6 +4,7 @@ const { protect } = require('../middleware/auth');
 const { authorizeHospital } = require('../middleware/authorizeHospital');
 const { requirePermission } = require('../middleware/requirePermission');
 const patientController = require('../controllers/patientController');
+const sharedRecordController = require('../controllers/sharedRecordController');
 const prescriptionController = require('../controllers/prescriptionController');
 
 const router = express.Router({ mergeParams: true });
@@ -33,6 +34,8 @@ router.patch('/patients/:patientId/link', requirePermission('patient:write'), pa
 
 router.get('/patients/:patientId/records', requirePermission('record:read'), patientController.listPatientRecords);
 router.get('/patients/:patientId/records/:recordId', requirePermission('record:read'), patientController.getPatientRecord);
+router.patch('/patients/:patientId/records/:recordId', requirePermission('record:write'), sharedRecordController.update);
+router.get('/patients/:patientId/records/:recordId/versions', requirePermission('record:read'), sharedRecordController.versions);
 router.post('/patients/:patientId/records', requirePermission('record:write'), patientController.createPatientRecord);
 
 router.get('/patients/:patientId/prescriptions', requirePermission('prescription:read'), prescriptionController.listForPatient);
