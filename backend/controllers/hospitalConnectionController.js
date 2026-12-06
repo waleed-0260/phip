@@ -117,9 +117,9 @@ async function transition(req, res, next) {
     }
     const updated = await client.query(
       `UPDATE hospital_connections
-       SET status=$2, responded_by=$3, responded_at=NOW(), response_note=$4,
-           ever_revoked=CASE WHEN $2='revoked' THEN TRUE ELSE ever_revoked END,
-           requested_at=CASE WHEN $2='pending' THEN NOW() ELSE requested_at END,
+       SET status=$2::varchar, responded_by=$3, responded_at=NOW(), response_note=$4,
+           ever_revoked=CASE WHEN $2::varchar='revoked' THEN TRUE ELSE ever_revoked END,
+           requested_at=CASE WHEN $2::varchar='pending' THEN NOW() ELSE requested_at END,
            updated_at=NOW()
        WHERE id=$1 RETURNING *`,
       [id, config.to, req.staff?.id ?? null, note]
