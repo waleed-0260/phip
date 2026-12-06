@@ -199,11 +199,26 @@ async function getPatient(req, res, next) {
     }
 
     const isShared = Boolean(linked.patient.is_shared);
+    let canWriteSharedRecords = linked.link.hospital_id === req.hospital.id;
+    if (!canWriteSharedRecords) {
+      const sourceHospitalId = linked.link.hospital_id;
+      const grant = await pool.query(
+        `SELECT hc.id FROM hospital_connections hc
+         JOIN hospitals source_h ON source_h.id=$2 AND source_h.status='approved'
+         WHERE hc.status='approved'
+           AND ((hc.requesting_hospital_id=$1 AND hc.receiving_hospital_id=$2)
+             OR (hc.receiving_hospital_id=$1 AND hc.requesting_hospital_id=$2))
+         LIMIT 1`,
+        [req.hospital.id, sourceHospitalId]
+      );
+      canWriteSharedRecords = grant.rows.length > 0;
+    }
     const payload = {
       patient: publicPatient(linked.patient, req.hospital.id),
       link: linked.link,
       isShared,
       readOnly: isShared,
+      canWriteSharedRecords,
       sourceHospitalId: linked.patient.source_hospital_id,
       sourceHospitalName: linked.patient.source_hospital_name,
     };
