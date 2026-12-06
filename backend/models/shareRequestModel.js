@@ -6,9 +6,8 @@ const REQUEST_COLUMNS = `
   response_note, consent_note, expires_at
 `;
 
-// Directional, per-patient access predicate. A hospital may read a record only when
-// it is the requesting hospital, the issuing hospital is the owner, and a live
-// approved grant exists for THAT patient. Never derive access from a hospital pair.
+// Access is granted by either a live patient-specific approval (legacy compatibility)
+// or an approved, explicitly bilateral hospital connection. Never infer transitive access.
 function hasActiveShareSql({ currentHospital, patient, ownerHospital }) {
   return `
     EXISTS (
@@ -20,6 +19,17 @@ function hasActiveShareSql({ currentHospital, patient, ownerHospital }) {
         AND r.scope = 'prescriptions'
         AND r.status = 'approved'
         AND r.expires_at > NOW()
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM hospital_connections hc
+      JOIN hospitals source_hospital ON source_hospital.id = ${ownerHospital}
+      WHERE source_hospital.status = 'approved'
+        AND hc.status = 'approved'
+        AND ((hc.requesting_hospital_id = ${currentHospital}
+              AND hc.receiving_hospital_id = ${ownerHospital})
+          OR (hc.receiving_hospital_id = ${currentHospital}
+              AND hc.requesting_hospital_id = ${ownerHospital}))
     )
   `;
 }
